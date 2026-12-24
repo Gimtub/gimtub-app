@@ -1,0 +1,946 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>gimtub Admin Panel - Transaction Verification</title>
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Inter Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #f4f6fb;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.2s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="bg-[#f4f6fb] text-slate-900 min-h-screen antialiased">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-[120] flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ===================================================================== -->
+  <!-- VIEW 1: PIN LOCK SCREEN                                               -->
+  <!-- ===================================================================== -->
+  <section id="pin-view" class="min-h-screen flex flex-col items-center justify-center px-4 py-10 bg-[#f4f6fb]">
+    <div class="mb-7 text-center animate-fade-in">
+      <!-- Custom SVG Logo Badge -->
+      <div class="inline-flex items-center gap-3 mb-2">
+        <div class="w-12 h-12 rounded-2xl shadow-lg shadow-purple-200/80 shrink-0">
+          <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-full h-full">
+            <defs>
+              <linearGradient id="gt-admin-grad-lock" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#4f46e5" />
+                <stop offset="55%" stop-color="#9333ea" />
+                <stop offset="100%" stop-color="#f59e0b" />
+              </linearGradient>
+            </defs>
+            <rect width="64" height="64" rx="18" fill="url(#gt-admin-grad-lock)" />
+            <path d="M23 22V18C23 13.03 27.03 9 32 9C36.97 9 41 13.03 41 18V22" stroke="white" stroke-width="4" stroke-linecap="round" />
+            <path d="M44 30.5C42.2 26.2 37.6 23.5 32.2 23.5C24.4 23.5 18.5 29.3 18.5 37C18.5 44.7 24.4 50.5 32.4 50.5C39.6 50.5 45.2 45.8 46 38.8H32.5" stroke="white" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M49 11L50.8 15.2L55 17L50.8 18.8L49 23L47.2 18.8L43 17L47.2 15.2L49 11Z" fill="#fde047" />
+          </svg>
+        </div>
+        <div class="text-left">
+          <div class="text-3xl font-black tracking-tighter leading-none select-none">
+            <span class="text-indigo-700">gim</span><span class="text-amber-500">tub.</span>
+          </div>
+          <p class="text-xs font-bold uppercase tracking-widest text-[#3c0949] mt-0.5">Admin Panel</p>
+        </div>
+      </div>
+      <p class="text-sm text-slate-500 max-w-xs mx-auto mt-1">Transaction Verification Console</p>
+    </div>
+
+    <!-- Centered PIN Card -->
+    <div class="w-full max-w-sm bg-white rounded-2xl shadow-xl shadow-slate-200/70 border border-slate-100 p-6 sm:p-8 animate-fade-in">
+      <div class="flex items-center gap-2 text-xs font-semibold text-[#3c0949] bg-purple-50 border border-purple-100 rounded-xl px-3 py-2 mb-5">
+        <svg class="w-4 h-4 shrink-0 text-[#3c0949]" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+        </svg>
+        <span>Enter 4-digit Admin PIN to unlock</span>
+      </div>
+
+      <!-- Inline Error -->
+      <div id="pin-error" class="hidden mb-4 text-xs sm:text-sm font-medium text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2.5"></div>
+
+      <form id="pin-form" class="space-y-4" novalidate>
+        <div>
+          <label for="pin-input" class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5">Admin PIN</label>
+          <input id="pin-input" type="password" inputmode="numeric" maxlength="4" placeholder="••••" autocomplete="off"
+            class="w-full px-4 py-3.5 rounded-xl border border-slate-200 text-center text-2xl font-black tracking-[0.5em] focus:outline-none focus:ring-2 focus:ring-purple-500/30 focus:border-[#3c0949] transition" />
+        </div>
+        <button type="submit"
+          class="w-full py-3 rounded-xl bg-[#3c0949] hover:bg-purple-900 active:scale-[0.99] text-white text-sm font-bold shadow-md shadow-purple-200 transition">
+          Unlock Admin Panel
+        </button>
+      </form>
+      <p class="text-[11px] text-slate-400 text-center mt-4">Default PIN: <span class="font-mono font-bold text-slate-500">1234</span> (changeable in <span class="font-mono">ADMIN_CONFIG.pin</span>)</p>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- VIEW 2: ADMIN DASHBOARD                                               -->
+  <!-- ===================================================================== -->
+  <div id="dashboard-view" class="hidden min-h-screen flex flex-col bg-[#f4f6fb]">
+    <!-- Deep Purple Header -->
+    <header class="sticky top-0 z-30 bg-[#3c0949] text-white shadow-md">
+      <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+        <!-- Brand -->
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-9 h-9 rounded-xl bg-white/15 p-0.5 shrink-0">
+            <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-full h-full">
+              <defs>
+                <linearGradient id="gt-admin-grad-nav" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#4f46e5" />
+                  <stop offset="55%" stop-color="#9333ea" />
+                  <stop offset="100%" stop-color="#f59e0b" />
+                </linearGradient>
+              </defs>
+              <rect width="64" height="64" rx="18" fill="url(#gt-admin-grad-nav)" />
+              <path d="M23 22V18C23 13.03 27.03 9 32 9C36.97 9 41 13.03 41 18V22" stroke="white" stroke-width="4" stroke-linecap="round" />
+              <path d="M44 30.5C42.2 26.2 37.6 23.5 32.2 23.5C24.4 23.5 18.5 29.3 18.5 37C18.5 44.7 24.4 50.5 32.4 50.5C39.6 50.5 45.2 45.8 46 38.8H32.5" stroke="white" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M49 11L50.8 15.2L55 17L50.8 18.8L49 23L47.2 18.8L43 17L47.2 15.2L49 11Z" fill="#fde047" />
+            </svg>
+          </div>
+          <div class="truncate">
+            <h1 class="text-sm sm:text-base font-extrabold tracking-tight leading-tight">gimtub Admin Panel</h1>
+            <p class="text-[11px] text-purple-200 leading-tight">Transaction Verification</p>
+          </div>
+        </div>
+
+        <!-- Lock / Logout -->
+        <button id="lock-btn" type="button"
+          class="inline-flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs sm:text-sm font-semibold transition active:scale-95 shrink-0">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+          </svg>
+          <span>Lock / Logout</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-5 space-y-5">
+      <!-- 4 Summary Cards -->
+      <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4">
+          <p class="text-[11px] font-bold uppercase tracking-wide text-amber-600">Pending Deposits</p>
+          <p id="stat-dep-pending-amt" class="text-xl sm:text-2xl font-black text-slate-900 mt-1">₹0.00</p>
+          <p id="stat-dep-pending-cnt" class="text-xs text-slate-500 mt-0.5">0 requests</p>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4">
+          <p class="text-[11px] font-bold uppercase tracking-wide text-emerald-600">Approved Deposits</p>
+          <p id="stat-dep-approved-amt" class="text-xl sm:text-2xl font-black text-emerald-700 mt-1">₹0.00</p>
+          <p id="stat-dep-approved-cnt" class="text-xs text-slate-500 mt-0.5">0 approved</p>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4">
+          <p class="text-[11px] font-bold uppercase tracking-wide text-rose-600">Rejected Deposits</p>
+          <p id="stat-dep-rejected-cnt" class="text-xl sm:text-2xl font-black text-rose-600 mt-1">0</p>
+          <p class="text-xs text-slate-500 mt-0.5">blocked / declined</p>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4">
+          <p class="text-[11px] font-bold uppercase tracking-wide text-indigo-600">Pending Withdrawals</p>
+          <p id="stat-wd-pending-amt" class="text-xl sm:text-2xl font-black text-slate-900 mt-1">₹0.00</p>
+          <p id="stat-wd-pending-cnt" class="text-xs text-slate-500 mt-0.5">0 requests</p>
+        </div>
+      </section>
+
+      <!-- Top Navigation Tabs + Refresh + Search -->
+      <section class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-3.5 sm:p-4 space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <!-- Tabs -->
+          <div class="grid grid-cols-2 sm:inline-flex bg-slate-100 p-1 rounded-xl gap-1">
+            <button id="tab-deposits" type="button"
+              class="px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition bg-[#3c0949] text-white shadow-sm">
+              Deposit Requests
+            </button>
+            <button id="tab-withdrawals" type="button"
+              class="px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition text-slate-600 hover:text-slate-900">
+              Withdrawal Requests
+            </button>
+          </div>
+
+          <!-- Refresh Button -->
+          <button id="refresh-btn" type="button"
+            class="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs sm:text-sm font-semibold transition active:scale-95 shrink-0">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            <span>Refresh Data</span>
+          </button>
+        </div>
+
+        <!-- Search & Filter Pills -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+          <!-- Filter Pills -->
+          <div id="filter-pills" class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5"></div>
+
+          <!-- Search Input -->
+          <div class="relative w-full sm:w-72 shrink-0">
+            <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z" />
+            </svg>
+            <input id="search-input" type="text" placeholder="Search User ID, UTR, or amount..."
+              class="w-full pl-9 pr-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#3c0949] focus:ring-2 focus:ring-purple-500/20 text-xs sm:text-sm outline-none transition" />
+          </div>
+        </div>
+      </section>
+
+      <!-- Requests List Container -->
+      <section id="requests-list" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></section>
+
+      <!-- Empty State -->
+      <section id="empty-state" class="hidden bg-white rounded-2xl border border-dashed border-slate-300 py-14 px-4 text-center">
+        <div class="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+        </div>
+        <h3 id="empty-title" class="text-sm font-bold text-slate-800">No requests found</h3>
+        <p id="empty-subtitle" class="text-xs text-slate-500 mt-1">There are no matching records for this filter.</p>
+      </section>
+
+      <!-- Subtle Info Banner -->
+      <div id="cloud-status-banner" class="rounded-2xl bg-purple-50/70 border border-purple-200/70 px-4 py-3 flex items-start gap-2.5 text-xs text-[#3c0949]">
+        <svg class="w-4 h-4 shrink-0 mt-0.5 text-purple-700" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+        <p id="cloud-status-text">Connecting to Firebase Firestore… Live requests use the shared <span class="font-mono font-bold">deposit_requests</span>, <span class="font-mono font-bold">withdraw_requests</span>, and <span class="font-mono font-bold">users</span> collections.</p>
+      </div>
+    </main>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- JAVASCRIPT                                                            -->
+  <!-- ===================================================================== -->
+  <script>
+    /**
+     * Admin Configuration
+     * Change `pin` to your own secret 4-digit PIN before hosting live.
+     * Add Firebase credentials here when migrating to multi-device cloud sync.
+     */
+    const ADMIN_CONFIG = {
+      pin: '1234',
+      keys: {
+        DEPOSIT_REQUESTS: 'gimtub_deposit_requests',
+        WITHDRAW_REQUESTS: 'gimtub_withdraw_requests',
+        SESSION_LOCK: 'gimtub_admin_unlocked_v1',
+      },
+      firebaseConfig: {
+        apiKey: 'AIzaSyBCydd8m2Kr-W58ruW2JrUyy5O0kSkfWoE',
+        authDomain: 'gimtub-6f2ce.firebaseapp.com',
+        projectId: 'gimtub-6f2ce',
+        storageBucket: 'gimtub-6f2ce.firebasestorage.app',
+        messagingSenderId: '462279198929',
+        appId: '1:462279198929:web:de891baa33ae0710e8ddf0',
+        measurementId: 'G-T0SXDJJJLG',
+      },
+    };
+    window.ADMIN_CONFIG = { firebaseConfig: ADMIN_CONFIG.firebaseConfig };
+
+    const state = {
+      activeTab: 'deposits', // 'deposits' | 'withdrawals'
+      depositFilter: 'pending', // 'pending' | 'approved' | 'rejected' | 'all'
+      withdrawFilter: 'pending', // 'pending' | 'paid' | 'rejected' | 'all'
+      searchQuery: '',
+      deposits: [],
+      withdrawals: [],
+      cloudUnsubs: [],
+      cloudConnected: false,
+    };
+
+    // ---- Utility Helpers ----
+    function formatINR(num) {
+      return '₹' + Number(num || 0).toFixed(2);
+    }
+
+    function escapeHTML(str) {
+      return String(str || '').replace(/[&<>"']/g, c => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[c]));
+    }
+
+    function loadJSON(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch (err) {
+        return fallback;
+      }
+    }
+
+    function saveJSON(key, value) {
+      try {
+        localStorage.setItem(key, JSON.stringify(value));
+      } catch (err) {
+        // Ignore storage errors
+      }
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-rose-600 text-white',
+        info: 'bg-slate-900 text-white',
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl shadow-lg text-xs sm:text-sm font-semibold animate-fade-in ${colors[type] || colors.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => el.remove(), 260);
+      }, 2800);
+    }
+
+    function copyText(text, label) {
+      const temp = document.createElement('input');
+      temp.value = text;
+      document.body.appendChild(temp);
+      temp.select();
+      try {
+        document.execCommand('copy');
+        showToast(`${label} copied: ${text}`, 'info');
+      } catch (err) {
+        showToast('Copy failed. Please copy manually.', 'error');
+      }
+      temp.remove();
+    }
+
+    // ---- Firebase Cloud Sync ----
+    function setCloudStatus(message, isError = false) {
+      const text = document.getElementById('cloud-status-text');
+      const banner = document.getElementById('cloud-status-banner');
+      if (text) {
+        text.textContent = message;
+        text.className = isError ? 'text-rose-700' : 'text-[#3c0949]';
+      }
+      if (banner) {
+        banner.classList.toggle('bg-rose-50', isError);
+        banner.classList.toggle('border-rose-200', isError);
+      }
+    }
+
+    function stopAdminCloudListeners() {
+      state.cloudUnsubs.forEach(unsub => { try { unsub(); } catch (err) {} });
+      state.cloudUnsubs = [];
+    }
+
+    function renderCloudData() {
+      updateSummaryCards();
+      renderFilterPills();
+      renderRequests();
+    }
+
+    function startAdminCloudListeners() {
+      const cloud = window.gimtubAdminCloud;
+      if (!cloud || !cloud.ready) {
+        setCloudStatus('Firebase is not connected. Showing local browser data only.', true);
+        return false;
+      }
+      if (state.cloudUnsubs.length) return true;
+      state.cloudUnsubs = cloud.subscribeRequests(
+        deposits => { state.deposits = deposits; saveJSON(ADMIN_CONFIG.keys.DEPOSIT_REQUESTS, deposits); renderCloudData(); },
+        withdrawals => { state.withdrawals = withdrawals; saveJSON(ADMIN_CONFIG.keys.WITHDRAW_REQUESTS, withdrawals); renderCloudData(); },
+        error => { console.error('Firestore listener error:', error); setCloudStatus('Firestore access failed. Check your Firestore security rules.', true); }
+      );
+      state.cloudConnected = true;
+      setCloudStatus('Firebase Firestore connected. Deposit and withdrawal requests are syncing live.', false);
+      return true;
+    }
+
+    // ---- Data Loading & Wallet Sync Helpers ----
+    function loadAllData() {
+      if (!startAdminCloudListeners()) {
+        const deps = loadJSON(ADMIN_CONFIG.keys.DEPOSIT_REQUESTS, []);
+        const wds = loadJSON(ADMIN_CONFIG.keys.WITHDRAW_REQUESTS, []);
+        state.deposits = Array.isArray(deps) ? deps : [];
+        state.withdrawals = Array.isArray(wds) ? wds : [];
+        renderCloudData();
+      }
+    }
+
+    /**
+     * Credits a user's wallet balance and updates matching transaction history
+     * across common gimtub localStorage key structures.
+     */
+    function creditUserWalletAndTx(userId, amount, reqId, utr) {
+      const uidLower = String(userId || '').toLowerCase();
+      const amt = Number(amount) || 0;
+
+      // 1. Primary main app key: gimtub_v4_<userId>_wallet
+      const v4WalletKey = `gimtub_v4_${uidLower}_wallet`;
+      if (localStorage.getItem(v4WalletKey) !== null) {
+        const w = loadJSON(v4WalletKey, { balance: 0, dailyCount: 0, lastDate: '' });
+        w.balance = Number(((Number(w.balance) || 0) + amt).toFixed(2));
+        saveJSON(v4WalletKey, w);
+      } else {
+        // Fallback A: gimtub_user_data_[userId]
+        const userDataKey = `gimtub_user_data_${userId}`;
+        const userDataLowerKey = `gimtub_user_data_${uidLower}`;
+        if (localStorage.getItem(userDataKey) !== null || localStorage.getItem(userDataLowerKey) !== null) {
+          const targetKey = localStorage.getItem(userDataKey) !== null ? userDataKey : userDataLowerKey;
+          const ud = loadJSON(targetKey, { balance: 0 });
+          ud.balance = Number(((Number(ud.balance) || 0) + amt).toFixed(2));
+          saveJSON(targetKey, ud);
+        } else if (localStorage.getItem('gimtub_wallets') !== null) {
+          // Fallback B: gimtub_wallets map
+          const wallets = loadJSON('gimtub_wallets', {});
+          const wKey = wallets[userId] !== undefined ? userId : uidLower;
+          if (typeof wallets[wKey] === 'object' && wallets[wKey] !== null) {
+            wallets[wKey].balance = Number(((Number(wallets[wKey].balance) || 0) + amt).toFixed(2));
+          } else {
+            wallets[wKey] = Number(((Number(wallets[wKey]) || 0) + amt).toFixed(2));
+          }
+          saveJSON('gimtub_wallets', wallets);
+        } else if (localStorage.getItem('gimtub_users') !== null) {
+          // Fallback C: gimtub_users array
+          const users = loadJSON('gimtub_users', []);
+          const u = Array.isArray(users) ? users.find(x => String(x.userId || '').toLowerCase() === uidLower) : null;
+          if (u) {
+            u.balance = Number(((Number(u.balance) || 0) + amt).toFixed(2));
+            saveJSON('gimtub_users', users);
+          }
+        } else {
+          // Ensure wallet entry exists for the main v4 app
+          saveJSON(v4WalletKey, { balance: amt, dailyCount: 0, lastDate: new Date().toISOString().slice(0, 10) });
+        }
+      }
+
+      updateUserTxStatus(userId, reqId, utr, 'approved');
+    }
+
+    function updateUserTxStatus(userId, reqId, utr, newStatus) {
+      const uidLower = String(userId || '').toLowerCase();
+      const txKey = `gimtub_v4_${uidLower}_tx`;
+      const txs = loadJSON(txKey, null);
+      if (Array.isArray(txs)) {
+        const match = txs.find(t =>
+          (reqId && t.requestId === reqId) ||
+          (utr && typeof t.note === 'string' && t.note.includes(utr))
+        );
+        if (match) {
+          match.status = newStatus;
+          saveJSON(txKey, txs);
+        }
+      }
+    }
+
+    // ---- Deposit & Withdrawal Actions ----
+    async function handleApproveDeposit(reqId) {
+      const req = state.deposits.find(r => r.id === reqId);
+      if (!req || req.status !== 'pending') return;
+      const cloud = window.gimtubAdminCloud;
+      if (cloud && cloud.ready) {
+        try {
+          await cloud.approveDeposit(req);
+          showToast(`Approved ${formatINR(req.amount)} for ${req.userId}!`);
+        } catch (err) {
+          console.error('Deposit approval failed:', err);
+          showToast(err.message || 'Could not approve deposit. Check Firestore rules.', 'error');
+        }
+        return;
+      }
+      req.status = 'approved';
+      saveJSON(ADMIN_CONFIG.keys.DEPOSIT_REQUESTS, state.deposits);
+      creditUserWalletAndTx(req.userId, req.amount, req.id, req.utr);
+      showToast(`Approved ${formatINR(req.amount)} for ${req.userId}! (local only)`);
+      loadAllData();
+    }
+
+    async function handleRejectDeposit(reqId) {
+      const req = state.deposits.find(r => r.id === reqId);
+      if (!req || req.status !== 'pending') return;
+      const cloud = window.gimtubAdminCloud;
+      if (cloud && cloud.ready) {
+        try {
+          await cloud.rejectDeposit(req);
+          showToast(`Rejected deposit from ${req.userId}.`, 'info');
+        } catch (err) {
+          console.error('Deposit rejection failed:', err);
+          showToast(err.message || 'Could not reject deposit. Check Firestore rules.', 'error');
+        }
+        return;
+      }
+      req.status = 'rejected';
+      saveJSON(ADMIN_CONFIG.keys.DEPOSIT_REQUESTS, state.deposits);
+      updateUserTxStatus(req.userId, req.id, req.utr, 'rejected');
+      showToast(`Rejected deposit from ${req.userId}. (local only)`, 'info');
+      loadAllData();
+    }
+
+    async function handleUpdateWithdrawal(reqId, newStatus) {
+      const req = state.withdrawals.find(r => r.id === reqId);
+      if (!req || req.status !== 'pending') return;
+      const cloud = window.gimtubAdminCloud;
+      if (cloud && cloud.ready) {
+        try {
+          await cloud.updateWithdrawal(req, newStatus);
+          showToast(
+            newStatus === 'paid'
+              ? `Marked ${formatINR(req.amount)} as Paid for ${req.userId}!`
+              : `Rejected withdrawal from ${req.userId}.`,
+            newStatus === 'paid' ? 'success' : 'info'
+          );
+        } catch (err) {
+          console.error('Withdrawal update failed:', err);
+          showToast(err.message || 'Could not update withdrawal. Check Firestore rules.', 'error');
+        }
+        return;
+      }
+      req.status = newStatus;
+      saveJSON(ADMIN_CONFIG.keys.WITHDRAW_REQUESTS, state.withdrawals);
+      showToast(newStatus === 'paid' ? `Marked ${formatINR(req.amount)} as Paid (local only).` : `Rejected withdrawal (local only).`, 'info');
+      loadAllData();
+    }
+
+    // ---- Summary Cards ----
+    function updateSummaryCards() {
+      const depPending = state.deposits.filter(r => r.status === 'pending');
+      const depApproved = state.deposits.filter(r => r.status === 'approved');
+      const depRejected = state.deposits.filter(r => r.status === 'rejected');
+      const wdPending = state.withdrawals.filter(r => r.status === 'pending');
+
+      const sum = arr => arr.reduce((acc, r) => acc + (Number(r.amount) || 0), 0);
+
+      document.getElementById('stat-dep-pending-amt').textContent = formatINR(sum(depPending));
+      document.getElementById('stat-dep-pending-cnt').textContent = `${depPending.length} request${depPending.length === 1 ? '' : 's'}`;
+
+      document.getElementById('stat-dep-approved-amt').textContent = formatINR(sum(depApproved));
+      document.getElementById('stat-dep-approved-cnt').textContent = `${depApproved.length} approved`;
+
+      document.getElementById('stat-dep-rejected-cnt').textContent = String(depRejected.length);
+
+      document.getElementById('stat-wd-pending-amt').textContent = formatINR(sum(wdPending));
+      document.getElementById('stat-wd-pending-cnt').textContent = `${wdPending.length} request${wdPending.length === 1 ? '' : 's'}`;
+    }
+
+    // ---- Filter Pills & Tabs ----
+    function switchTab(tab) {
+      state.activeTab = tab;
+      const depTab = document.getElementById('tab-deposits');
+      const wdTab = document.getElementById('tab-withdrawals');
+      if (tab === 'deposits') {
+        depTab.className = 'px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition bg-[#3c0949] text-white shadow-sm';
+        wdTab.className = 'px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition text-slate-600 hover:text-slate-900';
+      } else {
+        wdTab.className = 'px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition bg-[#3c0949] text-white shadow-sm';
+        depTab.className = 'px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition text-slate-600 hover:text-slate-900';
+      }
+      renderFilterPills();
+      renderRequests();
+    }
+
+    function renderFilterPills() {
+      const container = document.getElementById('filter-pills');
+      const pills = state.activeTab === 'deposits'
+        ? [
+            { id: 'pending', label: 'Pending' },
+            { id: 'approved', label: 'Approved' },
+            { id: 'rejected', label: 'Rejected' },
+            { id: 'all', label: 'All' },
+          ]
+        : [
+            { id: 'pending', label: 'Pending' },
+            { id: 'paid', label: 'Paid' },
+            { id: 'rejected', label: 'Rejected' },
+            { id: 'all', label: 'All' },
+          ];
+      const active = state.activeTab === 'deposits' ? state.depositFilter : state.withdrawFilter;
+
+      container.innerHTML = pills.map(p => {
+        const isActive = p.id === active;
+        return `
+          <button type="button" data-filter="${p.id}"
+            class="filter-pill px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition ${
+              isActive
+                ? 'bg-[#3c0949] text-white shadow-sm'
+                : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'
+            }">
+            ${p.label}
+          </button>
+        `;
+      }).join('');
+
+      container.querySelectorAll('.filter-pill').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (state.activeTab === 'deposits') {
+            state.depositFilter = btn.dataset.filter;
+          } else {
+            state.withdrawFilter = btn.dataset.filter;
+          }
+          renderFilterPills();
+          renderRequests();
+        });
+      });
+    }
+
+    function getStatusBadge(status) {
+      if (status === 'approved') {
+        return '<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-emerald-100 text-emerald-700">Approved</span>';
+      }
+      if (status === 'paid') {
+        return '<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-emerald-100 text-emerald-700">Paid</span>';
+      }
+      if (status === 'rejected') {
+        return '<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-rose-100 text-rose-700">Rejected</span>';
+      }
+      return '<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-amber-100 text-amber-800">Pending</span>';
+    }
+
+    // ---- Render Requests Grid ----
+    function renderRequests() {
+      const listEl = document.getElementById('requests-list');
+      const emptyEl = document.getElementById('empty-state');
+      const q = state.searchQuery.trim().toLowerCase();
+
+      if (state.activeTab === 'deposits') {
+        const filtered = state.deposits.filter(r => {
+          const matchStatus = state.depositFilter === 'all' || r.status === state.depositFilter;
+          const matchQ = !q
+            || String(r.userId || '').toLowerCase().includes(q)
+            || String(r.utr || '').toLowerCase().includes(q)
+            || String(r.amount || '').includes(q);
+          return matchStatus && matchQ;
+        });
+
+        if (filtered.length === 0) {
+          listEl.innerHTML = '';
+          emptyEl.classList.remove('hidden');
+          document.getElementById('empty-title').textContent = 'No deposit requests found';
+          document.getElementById('empty-subtitle').textContent = 'New UPI deposit submissions from the gimtub app will appear here.';
+          return;
+        }
+        emptyEl.classList.add('hidden');
+
+        listEl.innerHTML = filtered.map(r => `
+          <article class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4 flex flex-col gap-3 animate-fade-in">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <p class="text-[10px] font-bold uppercase text-slate-400">User ID</p>
+                <p class="text-sm font-extrabold text-slate-900 truncate">${escapeHTML(r.userId)}</p>
+              </div>
+              <div class="text-right shrink-0">
+                ${getStatusBadge(r.status)}
+                <p class="text-lg font-black text-[#3c0949] mt-1">${formatINR(r.amount)}</p>
+              </div>
+            </div>
+
+            <div class="rounded-xl bg-slate-50 border border-slate-200/80 px-3 py-2.5 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <p class="text-[10px] font-bold uppercase text-slate-400">12-Digit UTR</p>
+                <p class="text-sm font-mono font-bold text-slate-800 tracking-wider truncate">${escapeHTML(r.utr)}</p>
+              </div>
+              <button type="button" data-copy-utr="${escapeHTML(r.utr)}"
+                class="copy-utr-btn px-3 py-1.5 rounded-lg bg-white hover:bg-purple-50 border border-slate-200 hover:border-[#3c0949]/40 text-[#3c0949] text-xs font-bold shrink-0 active:scale-95 transition">
+                Copy UTR
+              </button>
+            </div>
+
+            <p class="text-[11px] text-slate-400">${escapeHTML(r.timestamp || '')}</p>
+
+            ${r.status === 'pending' ? `
+              <div class="grid grid-cols-2 gap-2.5 pt-1">
+                <button type="button" data-approve-id="${escapeHTML(r.id)}"
+                  class="approve-dep-btn py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm active:scale-95 transition">
+                  Approve
+                </button>
+                <button type="button" data-reject-id="${escapeHTML(r.id)}"
+                  class="reject-dep-btn py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm active:scale-95 transition">
+                  Reject
+                </button>
+              </div>
+            ` : ''}
+          </article>
+        `).join('');
+
+        listEl.querySelectorAll('.copy-utr-btn').forEach(btn => {
+          btn.addEventListener('click', () => copyText(btn.dataset.copyUtr, 'UTR'));
+        });
+        listEl.querySelectorAll('.approve-dep-btn').forEach(btn => {
+          btn.addEventListener('click', () => handleApproveDeposit(btn.dataset.approveId));
+        });
+        listEl.querySelectorAll('.reject-dep-btn').forEach(btn => {
+          btn.addEventListener('click', () => handleRejectDeposit(btn.dataset.rejectId));
+        });
+      } else {
+        const filtered = state.withdrawals.filter(r => {
+          const matchStatus = state.withdrawFilter === 'all' || r.status === state.withdrawFilter;
+          const matchQ = !q
+            || String(r.userId || '').toLowerCase().includes(q)
+            || String(r.accountNumber || '').toLowerCase().includes(q)
+            || String(r.ifsc || '').toLowerCase().includes(q)
+            || String(r.amount || '').includes(q);
+          return matchStatus && matchQ;
+        });
+
+        if (filtered.length === 0) {
+          listEl.innerHTML = '';
+          emptyEl.classList.remove('hidden');
+          document.getElementById('empty-title').textContent = 'No withdrawal requests found';
+          document.getElementById('empty-subtitle').textContent = 'Withdrawal requests stored in gimtub_withdraw_requests will appear here.';
+          return;
+        }
+        emptyEl.classList.add('hidden');
+
+        listEl.innerHTML = filtered.map(r => `
+          <article class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-4 flex flex-col gap-3 animate-fade-in">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <p class="text-[10px] font-bold uppercase text-slate-400">User ID</p>
+                <p class="text-sm font-extrabold text-slate-900 truncate">${escapeHTML(r.userId)}</p>
+              </div>
+              <div class="text-right shrink-0">
+                ${getStatusBadge(r.status)}
+                <p class="text-lg font-black text-[#3c0949] mt-1">${formatINR(r.amount)}</p>
+              </div>
+            </div>
+
+            <div class="rounded-xl bg-slate-50 border border-slate-200/80 p-3 space-y-1 text-xs">
+              <div class="flex justify-between gap-2">
+                <span class="text-slate-500">Holder / Bank</span>
+                <span class="font-bold text-slate-800 text-right truncate">${escapeHTML(r.holderName || r.bankName || 'N/A')}</span>
+              </div>
+              <div class="flex justify-between gap-2">
+                <span class="text-slate-500">Account No.</span>
+                <span class="font-mono font-bold text-slate-800 text-right truncate">${escapeHTML(r.accountNumber || 'N/A')}</span>
+              </div>
+              <div class="flex justify-between gap-2">
+                <span class="text-slate-500">IFSC</span>
+                <span class="font-mono font-bold text-slate-800 text-right truncate">${escapeHTML(r.ifsc || 'N/A')}</span>
+              </div>
+              ${r.notes ? `
+                <div class="flex justify-between gap-2 pt-1 border-t border-slate-200/60">
+                  <span class="text-slate-500">Notes</span>
+                  <span class="text-slate-700 text-right truncate">${escapeHTML(r.notes)}</span>
+                </div>
+              ` : ''}
+            </div>
+
+            <p class="text-[11px] text-slate-400">${escapeHTML(r.timestamp || '')}</p>
+
+            ${r.status === 'pending' ? `
+              <div class="grid grid-cols-2 gap-2.5 pt-1">
+                <button type="button" data-pay-id="${escapeHTML(r.id)}"
+                  class="pay-wd-btn py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm active:scale-95 transition">
+                  Mark Paid
+                </button>
+                <button type="button" data-reject-wd-id="${escapeHTML(r.id)}"
+                  class="reject-wd-btn py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm active:scale-95 transition">
+                  Reject
+                </button>
+              </div>
+            ` : ''}
+          </article>
+        `).join('');
+
+        listEl.querySelectorAll('.pay-wd-btn').forEach(btn => {
+          btn.addEventListener('click', () => handleUpdateWithdrawal(btn.dataset.payId, 'paid'));
+        });
+        listEl.querySelectorAll('.reject-wd-btn').forEach(btn => {
+          btn.addEventListener('click', () => handleUpdateWithdrawal(btn.dataset.rejectWdId, 'rejected'));
+        });
+      }
+    }
+
+    // ---- Lock / Unlock View ----
+    function showDashboard() {
+      document.getElementById('pin-view').classList.add('hidden');
+      document.getElementById('dashboard-view').classList.remove('hidden');
+      loadAllData();
+    }
+
+    function showPinScreen() {
+      document.getElementById('dashboard-view').classList.add('hidden');
+      document.getElementById('pin-view').classList.remove('hidden');
+      document.getElementById('pin-input').value = '';
+      document.getElementById('pin-error').classList.add('hidden');
+    }
+
+    // ---- Boot on DOMContentLoaded ----
+    document.addEventListener('DOMContentLoaded', () => {
+      if (sessionStorage.getItem(ADMIN_CONFIG.keys.SESSION_LOCK) === '1') {
+        showDashboard();
+      } else {
+        showPinScreen();
+      }
+
+      document.getElementById('pin-input').addEventListener('input', e => {
+        e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4);
+      });
+
+      document.getElementById('pin-form').addEventListener('submit', e => {
+        e.preventDefault();
+        const entered = document.getElementById('pin-input').value.trim();
+        const errEl = document.getElementById('pin-error');
+        if (entered === ADMIN_CONFIG.pin) {
+          errEl.classList.add('hidden');
+          sessionStorage.setItem(ADMIN_CONFIG.keys.SESSION_LOCK, '1');
+          showDashboard();
+          showToast('Admin Panel unlocked!');
+        } else {
+          errEl.textContent = 'Incorrect PIN. Please enter the valid 4-digit Admin PIN.';
+          errEl.classList.remove('hidden');
+        }
+      });
+
+      document.getElementById('lock-btn').addEventListener('click', () => {
+        sessionStorage.removeItem(ADMIN_CONFIG.keys.SESSION_LOCK);
+        stopAdminCloudListeners();
+        showPinScreen();
+        showToast('Admin Panel locked.', 'info');
+      });
+
+      document.getElementById('tab-deposits').addEventListener('click', () => switchTab('deposits'));
+      document.getElementById('tab-withdrawals').addEventListener('click', () => switchTab('withdrawals'));
+
+      document.getElementById('refresh-btn').addEventListener('click', () => {
+        loadAllData();
+        showToast('Data refreshed!', 'info');
+      });
+
+      document.getElementById('search-input').addEventListener('input', e => {
+        state.searchQuery = e.target.value;
+        renderRequests();
+      });
+    });
+  </script>
+  <!-- Firebase Firestore bridge: shared collections with the Gimtub user app -->
+  <script type="module">
+    import { initializeApp, getApps, getApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+    import { getFirestore, doc, collection, onSnapshot, runTransaction } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+
+    try {
+      const firebaseConfig = window.ADMIN_CONFIG && window.ADMIN_CONFIG.firebaseConfig;
+      if (!firebaseConfig || !firebaseConfig.apiKey || !firebaseConfig.projectId) {
+        throw new Error('Firebase configuration is missing.');
+      }
+      const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
+      const db = getFirestore(app);
+      const userDocId = userId => String(userId || '').trim().toLowerCase();
+      const roundMoney = value => Number((Number(value) || 0).toFixed(2));
+
+      function updateUserTransaction(transactions, req, status, type) {
+        const list = Array.isArray(transactions) ? transactions.map(t => ({ ...t })) : [];
+        const index = list.findIndex(t =>
+          (req.id && t.requestId === req.id) ||
+          (req.utr && typeof t.note === 'string' && t.note.includes(req.utr)
+        );
+        if (index >= 0) list[index].status = status;
+        else list.unshift({
+          id: 'tx_' + Date.now(), type, amount: Number(req.amount) || 0,
+          note: type === 'deposit' ? `UPI Ref: ${req.utr || ''}` : 'Withdrawal request',
+          status, requestId: req.id,
+          timestamp: req.timestamp || new Date().toLocaleString('en-IN'),
+        });
+        return list.slice(0, 50);
+      }
+
+      window.gimtubAdminCloud = {
+        ready: true,
+        subscribeRequests(onDeposits, onWithdrawals, onError) {
+          const unsubDeposits = onSnapshot(collection(db, 'deposit_requests'), snap => {
+            const rows = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+            rows.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+            onDeposits(rows);
+          }, onError);
+          const unsubWithdrawals = onSnapshot(collection(db, 'withdraw_requests'), snap => {
+            const rows = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+            rows.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+            onWithdrawals(rows);
+          }, onError);
+          return [unsubDeposits, unsubWithdrawals];
+        },
+        async approveDeposit(req) {
+          const requestRef = doc(db, 'deposit_requests', req.id);
+          const accountRef = doc(db, 'users', userDocId(req.userId));
+          await runTransaction(db, async transaction => {
+            const requestSnap = await transaction.get(requestRef);
+            if (!requestSnap.exists()) throw new Error('Deposit request not found in Firestore.');
+            const current = requestSnap.data();
+            if (current.status !== 'pending') throw new Error('This deposit is no longer pending.');
+            const accountSnap = await transaction.get(accountRef);
+            const accountData = accountSnap.exists() ? accountSnap.data() : {};
+            const wallet = { balance: 0, dailyCount: 0, lastDate: new Date().toISOString().slice(0, 10), ...(accountData.wallet || {}) };
+            wallet.balance = roundMoney(wallet.balance + (Number(current.amount) || 0));
+            const transactions = updateUserTransaction(accountData.transactions, { ...current, id: req.id }, 'approved', 'deposit');
+            transaction.set(accountRef, {
+              userId: userDocId(req.userId),
+              fullName: accountData.fullName || req.userId,
+              wallet, transactions, updatedAt: Date.now(),
+            }, { merge: true });
+            transaction.update(requestRef, { status: 'approved', reviewedAt: Date.now() });
+          });
+        },
+        async rejectDeposit(req) {
+          const requestRef = doc(db, 'deposit_requests', req.id);
+          const accountRef = doc(db, 'users', userDocId(req.userId));
+          await runTransaction(db, async transaction => {
+            const requestSnap = await transaction.get(requestRef);
+            if (!requestSnap.exists()) throw new Error('Deposit request not found in Firestore.');
+            const current = requestSnap.data();
+            if (current.status !== 'pending') throw new Error('This deposit is no longer pending.');
+            const accountSnap = await transaction.get(accountRef);
+            const accountData = accountSnap.exists() ? accountSnap.data() : {};
+            const transactions = updateUserTransaction(accountData.transactions, { ...current, id: req.id }, 'rejected', 'deposit');
+            transaction.set(accountRef, { userId: userDocId(req.userId), transactions, updatedAt: Date.now() }, { merge: true });
+            transaction.update(requestRef, { status: 'rejected', reviewedAt: Date.now() });
+          });
+        },
+        async updateWithdrawal(req, newStatus) {
+          if (!['paid', 'rejected'].includes(newStatus)) throw new Error('Invalid withdrawal status.');
+          const requestRef = doc(db, 'withdraw_requests', req.id);
+          const accountRef = doc(db, 'users', userDocId(req.userId));
+          await runTransaction(db, async transaction => {
+            const requestSnap = await transaction.get(requestRef);
+            if (!requestSnap.exists()) throw new Error('Withdrawal request not found in Firestore.');
+            const current = requestSnap.data();
+            if (current.status !== 'pending') throw new Error('This withdrawal is no longer pending.');
+            const accountSnap = await transaction.get(accountRef);
+            const accountData = accountSnap.exists() ? accountSnap.data() : {};
+            const wallet = { balance: 0, dailyCount: 0, lastDate: new Date().toISOString().slice(0, 10), ...(accountData.wallet || {}) };
+            if (newStatus === 'rejected') {
+              wallet.balance = roundMoney(wallet.balance + (Number(current.amount) || 0));
+              if (wallet.lastDate === new Date().toISOString().slice(0, 10)) {
+                wallet.dailyCount = Math.max(0, (Number(wallet.dailyCount) || 0) - 1);
+              }
+            }
+            const transactions = updateUserTransaction(accountData.transactions, { ...current, id: req.id }, newStatus, 'withdraw');
+            transaction.set(accountRef, { userId: userDocId(req.userId), wallet, transactions, updatedAt: Date.now() }, { merge: true });
+            transaction.update(requestRef, { status: newStatus, reviewedAt: Date.now() });
+          });
+        },
+      };
+      window.dispatchEvent(new CustomEvent('gimtub-admin-cloud-ready', { detail: { ready: true } }));
+      console.info('Gimtub Admin Firestore connection initialized.');
+    } catch (error) {
+      console.error('Gimtub Admin Firebase initialization failed:', error);
+      window.gimtubAdminCloud = { ready: false, error: error.message };
+      window.dispatchEvent(new CustomEvent('gimtub-admin-cloud-ready', { detail: { ready: false, error: error.message } }));
+    }
+  </script>
+
+</body>
+</html>
