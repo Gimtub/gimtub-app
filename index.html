@@ -579,9 +579,23 @@
         <!-- Submit Button -->
         <button id="wd-submit-btn" type="button"
           class="w-full py-3 rounded-xl bg-[#3c0949] hover:bg-purple-900 text-white font-bold text-sm shadow-sm active:scale-[0.99] transition">
-          Submit
+          Submit Withdrawal Request
         </button>
       </div>
+
+      <!-- Withdrawal Status & History -->
+      <section class="mt-4 bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5">
+        <div class="flex items-center justify-between gap-3 mb-3">
+          <div>
+            <h3 class="text-sm font-extrabold text-slate-900">Withdrawal Status &amp; History</h3>
+            <p class="text-[11px] text-slate-500 mt-0.5">Track pending, paid and rejected requests.</p>
+          </div>
+          <span id="wd-history-count" class="text-[10px] font-bold text-slate-500 bg-slate-100 rounded-full px-2.5 py-1">0 requests</span>
+        </div>
+        <div id="wd-history-list" class="space-y-2">
+          <div class="text-center py-5 text-xs text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">No withdrawal requests yet.</div>
+        </div>
+      </section>
     </div>
   </div>
 
@@ -641,6 +655,7 @@
       wallet: { balance: 0, dailyCount: 0, lastDate: '' },
       accounts: [],
       transactions: [],
+      withdrawalRequests: [],
       cycles: [],
       selectedAccountId: null,
       selectedPlan: null,
@@ -688,7 +703,7 @@
       }
     }
 
-    const cloudState = { userUnsub: null };
+    const cloudState = { userUnsub: null, withdrawalsUnsub: null };
 
     function getCloud() {
       return window.gimtubCloud || null;
@@ -749,12 +764,16 @@
       updateBalanceUI();
       renderActiveCycles();
       renderWithdrawAccounts();
+      if (!document.getElementById('wallet-modal').classList.contains('hidden')) openWalletModal();
     }
 
     async function connectCloudUser(userId) {
       const cloud = getCloud();
       if (!cloud || !cloud.ready || !userId) return;
       if (typeof cloudState.userUnsub === 'function') cloudState.userUnsub();
+      if (typeof cloudState.withdrawalsUnsub === 'function') cloudState.withdrawalsUnsub();
+      cloudState.userUnsub = null;
+      cloudState.withdrawalsUnsub = null;
       // Do not lowercase Firebase Auth UIDs: users/{uid} must match Auth exactly.
       const uid = String(userId).trim();
       try {
@@ -768,12 +787,18 @@
           if (!state.currentUser || String(state.currentUser.userId).trim() !== uid) return;
           applyCloudUserDoc(docData);
         });
-        const localDeposits = loadDepositRequests().filter(r => String(r.userId || '').toLowerCase() === uid);
-        const localWithdrawals = loadJSON(KEYS.WITHDRAW_REQUESTS, []).filter(r => String(r.userId || '').toLowerCase() === uid);
-        await Promise.all([
-          ...localDeposits.map(r => cloud.saveDepositRequest(r)),
-          ...localWithdrawals.map(r => cloud.saveWithdrawRequest(r)),
-        ]);
+        if (typeof cloud.subscribeUserWithdrawals === 'function') {
+          cloudState.withdrawalsUnsub = cloud.subscribeUserWithdrawals(uid, rows => {
+            if (!state.currentUser || String(state.currentUser.userId).trim() !== uid) return;
+            state.withdrawalRequests = Array.isArray(rows) ? rows : [];
+            saveJSON(userKey('withdrawals', uid), state.withdrawalRequests);
+            renderWithdrawHistory();
+          });
+        }
+        // Only deposits are migrated from the local queue. Legacy local withdrawals
+        // are not re-submitted because they were not atomically debited in Firestore.
+        const localDeposits = loadDepositRequests().filter(r => String(r.userId || '').toLowerCase() === uid.toLowerCase());
+        await Promise.all(localDeposits.map(r => cloud.saveDepositRequest(r)));
       } catch (err) {
         console.error('Gimtub Firestore user sync failed:', err);
         showToast('Cloud sync unavailable. Local data is still active.', 'info');
@@ -815,6 +840,7 @@
       };
       state.accounts = loadJSON(userKey('accounts', userId), []);
       state.transactions = loadJSON(userKey('tx', userId), []);
+      state.withdrawalRequests = loadJSON(userKey('withdrawals', userId), []);
       state.cycles = loadJSON(userKey('cycles', userId), []);
       state.selectedAccountId = state.accounts.length > 0 ? state.accounts[0].id : null;
       saveJSON(userKey('wallet', userId), state.wallet);
@@ -1161,13 +1187,15 @@
         listEl.innerHTML = state.transactions.map(t => {
           const isCredit = t.type === 'deposit';
           const status = t.status || 'approved';
-          const statusBadge = isCredit
-            ? status === 'pending'
-              ? '<span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-amber-100 text-amber-800">Pending</span>'
-              : status === 'rejected'
-                ? '<span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-rose-100 text-rose-700">Rejected</span>'
-                : '<span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-emerald-100 text-emerald-700">Approved</span>'
-            : '';
+          const statusBadge = status === 'pending'
+            ? '<span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-amber-100 text-amber-800">Pending</span>'
+            : status === 'rejected'
+              ? `<span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-rose-100 text-rose-700">${t.type === 'withdraw' && t.refundIssued === true ? 'Rejected · Refunded' : 'Rejected'}</span>`
+              : status === 'paid'
+                ? '<span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-emerald-100 text-emerald-700">Paid</span>'
+                : isCredit
+                  ? '<span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-emerald-100 text-emerald-700">Approved</span>'
+                  : '';
           const badgeCls = isCredit ? 'bg-emerald-100 text-emerald-700' : t.type === 'withdraw' ? 'bg-rose-100 text-rose-700' : 'bg-sky-100 text-sky-700';
           const amtCls = isCredit
             ? status === 'pending'
@@ -1175,7 +1203,9 @@
               : status === 'rejected'
                 ? 'text-slate-400 line-through'
                 : 'text-emerald-700'
-            : 'text-rose-600';
+            : status === 'rejected'
+              ? 'text-slate-400 line-through'
+              : 'text-rose-600';
           const label = t.type === 'deposit' ? 'Deposit' : t.type === 'withdraw' ? 'Bank Withdrawal' : 'Plan Lease';
           return `
             <div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200/80">
@@ -1235,11 +1265,52 @@
       }
     }
 
+    function renderWithdrawHistory() {
+      const list = document.getElementById('wd-history-list');
+      const count = document.getElementById('wd-history-count');
+      if (!list || !count) return;
+      const rows = Array.isArray(state.withdrawalRequests) ? [...state.withdrawalRequests] : [];
+      rows.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+      count.textContent = `${rows.length} request${rows.length === 1 ? '' : 's'}`;
+      if (!rows.length) {
+        list.innerHTML = '<div class="text-center py-5 text-xs text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">No withdrawal requests yet.</div>';
+        return;
+      }
+      const statusMeta = {
+        pending: { label: 'Pending', cls: 'bg-amber-100 text-amber-800' },
+        paid: { label: 'Paid', cls: 'bg-emerald-100 text-emerald-700' },
+        rejected: { label: 'Rejected', cls: 'bg-rose-100 text-rose-700' },
+      };
+      list.innerHTML = rows.map(r => {
+        const status = statusMeta[r.status] || { label: String(r.status || 'Unknown'), cls: 'bg-slate-100 text-slate-700' };
+        const statusLabel = r.status === 'rejected' && r.refundIssued === true ? 'Rejected · Refunded' : status.label;
+        const number = String(r.accountNumber || '');
+        const masked = number ? `A/C ••••${escapeHTML(number.slice(-4))}` : 'Bank account';
+        const when = r.timestamp || (r.createdAt ? new Date(Number(r.createdAt)).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }) : '');
+        const note = r.notes ? `<p class="text-[10px] text-slate-500 mt-0.5">${escapeHTML(r.notes)}</p>` : '';
+        return `<article class="rounded-xl border border-slate-200 bg-slate-50 p-3">
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-xs font-extrabold text-slate-900">Withdrawal</span>
+                <span class="inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold ${status.cls}">${escapeHTML(statusLabel)}</span>
+              </div>
+              <p class="text-[11px] text-slate-600 mt-1">${masked}${r.ifsc ? ` · ${escapeHTML(r.ifsc)}` : ''}</p>
+              <p class="text-[10px] text-slate-400 mt-0.5">${escapeHTML(when)}</p>${note}
+            </div>
+            <p class="shrink-0 text-sm font-black text-rose-600">−${formatINR(r.amount)}</p>
+          </div>
+          ${r.status === 'rejected' && r.refundIssued === true ? '<p class="text-[10px] text-rose-700 mt-2">This request was rejected and the amount was returned to your wallet.</p>' : r.status === 'rejected' ? '<p class="text-[10px] text-slate-600 mt-2">This older request was rejected; no cloud-wallet debit had been recorded.</p>' : r.status === 'paid' ? '<p class="text-[10px] text-emerald-700 mt-2">Payment marked as paid by admin.</p>' : '<p class="text-[10px] text-amber-700 mt-2">Amount is on hold while admin reviews your request.</p>'}
+        </article>`;
+      }).join('');
+    }
+
     function openWithdrawView() {
       document.getElementById('withdraw-view').classList.remove('hidden');
       document.body.classList.add('overflow-hidden');
       updateBalanceUI();
       renderWithdrawAccounts();
+      renderWithdrawHistory();
     }
 
     function closeWithdrawView() {
@@ -1403,7 +1474,10 @@
         closeWalletModal();
         stopCycleTicker();
         if (typeof cloudState.userUnsub === 'function') cloudState.userUnsub();
+        if (typeof cloudState.withdrawalsUnsub === 'function') cloudState.withdrawalsUnsub();
         cloudState.userUnsub = null;
+        cloudState.withdrawalsUnsub = null;
+        state.withdrawalRequests = [];
         state.currentUser = null;
         localStorage.removeItem(KEYS.SESSION);
         if (window.gimtubAuth && window.gimtubAuth.ready) await window.gimtubAuth.signOut();
@@ -1579,54 +1653,75 @@
         renderWithdrawAccounts();
         showToast('Bank account saved!');
       });
-      document.getElementById('wd-submit-btn').addEventListener('click', () => {
-        const amt = parseFloat(document.getElementById('wd-amount').value);
+      document.getElementById('wd-submit-btn').addEventListener('click', async () => {
+        const submitBtn = document.getElementById('wd-submit-btn');
+        if (submitBtn.disabled) return;
+        const amtRaw = parseFloat(document.getElementById('wd-amount').value);
+        const amt = Number.isFinite(amtRaw) ? Number(amtRaw.toFixed(2)) : NaN;
         const notes = document.getElementById('wd-notes').value.trim();
+        if (!state.currentUser) return showToast('Please sign in again.', 'error');
+        const cloud = getCloud();
+        if (!cloud || !cloud.ready || typeof cloud.submitWithdrawal !== 'function') {
+          return showToast('Secure Firebase withdrawal is unavailable. No money was deducted.', 'error');
+        }
         if (state.accounts.length === 0 || !state.selectedAccountId) {
           return showToast('Please add and select a bank account first.', 'error');
         }
-        if (isNaN(amt) || amt <= 0) {
+        if (!Number.isFinite(amt) || amt <= 0) {
           return showToast('Please enter a valid withdrawal amount.', 'error');
         }
-        if (state.wallet.dailyCount >= GIMTUB_CONFIG.maxDailyWithdrawals) {
-          return showToast(`Daily limit of ${GIMTUB_CONFIG.maxDailyWithdrawals} withdrawals reached.`, 'error');
-        }
-        if (amt > state.wallet.balance) {
+        if (amt > Number(state.wallet.balance || 0)) {
           return showToast('Insufficient Cashable Amount.', 'error');
         }
         const acc = state.accounts.find(a => a.id === state.selectedAccountId);
-        state.wallet.balance = Math.max(0, Number((state.wallet.balance - amt).toFixed(2)));
-        state.wallet.dailyCount += 1;
-        saveUserWallet();
+        if (!acc) return showToast('Please select a valid bank account.', 'error');
+
         const createdAt = Date.now();
-        const wdReqId = 'wd_' + createdAt;
+        const wdReqId = 'wd_' + createdAt + '_' + Math.floor(Math.random() * 100000);
         const wdReq = {
           id: wdReqId,
           userId: state.currentUser.userId,
           amount: amt,
-          holderName: acc ? acc.name : '',
-          accountNumber: acc ? acc.number : '',
-          ifsc: acc ? acc.ifsc : '',
+          holderName: acc.name || '',
+          accountNumber: acc.number || '',
+          ifsc: acc.ifsc || '',
           notes,
           status: 'pending',
+          debitApplied: true,
           createdAt,
+          dailyDate: todayStr(),
           timestamp: new Date(createdAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }),
         };
-        const localWithdrawals = loadJSON(KEYS.WITHDRAW_REQUESTS, []);
-        localWithdrawals.unshift(wdReq);
-        saveJSON(KEYS.WITHDRAW_REQUESTS, localWithdrawals);
-        const cloud = getCloud();
-        if (cloud && cloud.ready) {
-          cloud.saveWithdrawRequest(wdReq).catch(err => {
-            console.error('Withdrawal request cloud save failed:', err);
-            showToast('Withdrawal saved locally, but cloud submission failed.', 'error');
-          });
+
+        submitBtn.disabled = true;
+        const oldText = submitBtn.textContent;
+        submitBtn.textContent = 'Submitting securely…';
+        try {
+          // The Firestore transaction debits the wallet and creates the request together.
+          // If either write is denied or fails, neither change is committed.
+          const result = await cloud.submitWithdrawal(wdReq);
+          if (result?.wallet) state.wallet = result.wallet;
+          if (Array.isArray(result?.transactions)) state.transactions = result.transactions;
+          if (Array.isArray(state.withdrawalRequests)) {
+            state.withdrawalRequests = [wdReq, ...state.withdrawalRequests.filter(r => r.id !== wdReqId)];
+          }
+          saveJSON(userKey('wallet', state.currentUser.userId), state.wallet);
+          saveJSON(userKey('tx', state.currentUser.userId), state.transactions);
+          updateBalanceUI();
+          renderWithdrawHistory();
+          document.getElementById('wd-amount').value = '';
+          document.getElementById('wd-notes').value = '';
+          showToast(`Withdrawal request for ${formatINR(amt)} submitted. Balance has been reserved.`, 'success');
+        } catch (err) {
+          console.error('Secure withdrawal submission failed:', err);
+          const detail = err?.code === 'permission-denied'
+            ? 'Firestore Rules blocked the withdrawal. Publish the updated firestore.rules file.'
+            : (err?.message || 'Withdrawal could not be submitted. No money was deducted.');
+          showToast(detail, 'error');
+        } finally {
+          submitBtn.disabled = false;
+          submitBtn.textContent = oldText || 'Submit Withdrawal Request';
         }
-        addTransaction('withdraw', amt, `${acc ? acc.ifsc + ' • ' + acc.name : 'Bank'}${notes ? ' (' + notes + ')' : ''}`, 'pending', wdReqId);
-        document.getElementById('wd-amount').value = '';
-        document.getElementById('wd-notes').value = '';
-        updateBalanceUI();
-        showToast(`Withdrawal of ${formatINR(amt)} submitted!`);
       });
 
       document.addEventListener('keydown', e => {
@@ -1653,7 +1748,7 @@
   <script type="module">
     import { initializeApp, getApps, getApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
     import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, updateProfile, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
-    import { getFirestore, doc, getDoc, setDoc, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+    import { getFirestore, doc, getDoc, setDoc, onSnapshot, collection, query, where, runTransaction } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
     try {
       const firebaseConfig = window.GIMTUB_CONFIG?.firebaseConfig;
@@ -1698,8 +1793,80 @@
           await setDoc(doc(db, 'users', uid), { authUid: auth.currentUser?.uid, fullName: data.fullName || '', accounts: Array.isArray(data.accounts) ? data.accounts : [], updatedAt: Date.now() }, { merge: true });
         },
         subscribeUserDoc(uid, callback) { return onSnapshot(doc(db, 'users', uid), snap => { if (snap.exists()) callback(snap.data()); }, err => console.error('User document listener failed:', err)); },
-        async saveDepositRequest(req) { await setDoc(doc(db, 'deposit_requests', req.id), { ...req, ownerUid: auth.currentUser?.uid, createdAt: Number(req.createdAt) || Date.now() }); },
-        async saveWithdrawRequest(req) { await setDoc(doc(db, 'withdraw_requests', req.id), { ...req, ownerUid: auth.currentUser?.uid, createdAt: Number(req.createdAt) || Date.now() }); },
+        async saveDepositRequest(req) {
+          const user = auth.currentUser;
+          if (!user) throw new Error('Please sign in before submitting a deposit request.');
+          await setDoc(doc(db, 'deposit_requests', req.id), { ...req, userId: user.uid, ownerUid: user.uid, createdAt: Number(req.createdAt) || Date.now() });
+        },
+        subscribeUserWithdrawals(uid, callback) {
+          const user = auth.currentUser;
+          if (!user || user.uid !== uid) throw new Error('Withdrawal history can only be read by its owner.');
+          const q = query(collection(db, 'withdraw_requests'), where('ownerUid', '==', uid));
+          return onSnapshot(q, snap => {
+            const rows = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+            rows.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+            callback(rows);
+          }, err => console.error('Withdrawal history listener failed:', err));
+        },
+        async submitWithdrawal(req) {
+          const user = auth.currentUser;
+          if (!user) throw new Error('Your Firebase session has expired. Sign in again.');
+          if (req.userId !== user.uid) throw new Error('Account mismatch. Refresh and sign in again.');
+          const uid = user.uid;
+          const userRef = doc(db, 'users', uid);
+          const requestRef = doc(db, 'withdraw_requests', req.id);
+          const amount = Number(Number(req.amount).toFixed(2));
+          if (!Number.isFinite(amount) || amount <= 0) throw new Error('Enter a valid withdrawal amount.');
+          let result = null;
+          await runTransaction(db, async transaction => {
+            const userSnap = await transaction.get(userRef);
+            const requestSnap = await transaction.get(requestRef);
+            if (!userSnap.exists()) throw new Error('Wallet profile not found. Please sign out and sign in again.');
+            if (requestSnap.exists()) throw new Error('Duplicate withdrawal request. Please retry.');
+            const accountData = userSnap.data();
+            const today = new Date().toISOString().slice(0, 10);
+            const oldWallet = accountData.wallet || { balance: 0, dailyCount: 0, lastDate: today };
+            const dailyCount = oldWallet.lastDate === today ? (Number(oldWallet.dailyCount) || 0) : 0;
+            const balance = Number(oldWallet.balance) || 0;
+            if (dailyCount >= Number(GIMTUB_CONFIG.maxDailyWithdrawals || 4)) throw new Error('Daily withdrawal limit reached.');
+            if (amount > balance) throw new Error('Insufficient wallet balance.');
+            const wallet = {
+              balance: Number((balance - amount).toFixed(2)),
+              dailyCount: dailyCount + 1,
+              lastDate: today,
+            };
+            const timestamp = req.timestamp || new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
+            const tx = {
+              id: 'tx_' + req.id,
+              type: 'withdraw',
+              amount,
+              note: `${req.ifsc || 'BANK'} • ${req.holderName || 'Withdrawal'}${req.notes ? ' (' + req.notes + ')' : ''}`,
+              status: 'pending',
+              requestId: req.id,
+              timestamp,
+            };
+            const transactions = [tx, ...(Array.isArray(accountData.transactions) ? accountData.transactions.filter(t => t.requestId !== req.id) : [])].slice(0, 50);
+            const requestData = {
+              ...req,
+              amount,
+              userId: uid,
+              ownerUid: uid,
+              dailyDate: today,
+              status: 'pending',
+              debitApplied: true,
+              createdAt: Number(req.createdAt) || Date.now(),
+            };
+            transaction.update(userRef, {
+              wallet,
+              transactions,
+              lastWithdrawalRequestId: req.id,
+              updatedAt: Date.now(),
+            });
+            transaction.set(requestRef, requestData);
+            result = { wallet, transactions, request: requestData };
+          });
+          return result;
+        },
       };
       onAuthStateChanged(auth, async user => {
         if (!user) {
