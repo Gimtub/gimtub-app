@@ -618,6 +618,7 @@
       USERS: 'gimtub_users_v4',
       SESSION: 'gimtub_session_v4',
       DEPOSIT_REQUESTS: 'gimtub_deposit_requests',
+      WITHDRAW_REQUESTS: 'gimtub_withdraw_requests',
     };
 
     const CYCLE_MINUTES = 30;
@@ -687,6 +688,96 @@
       }
     }
 
+    const cloudState = { userUnsub: null };
+
+    function getCloud() {
+      return window.gimtubCloud || null;
+    }
+
+    function syncUserDocToCloud() {
+      const cloud = getCloud();
+      if (!cloud || !cloud.ready || !state.currentUser) return Promise.resolve();
+      const uid = String(state.currentUser.userId || '').trim().toLowerCase();
+      if (!uid) return Promise.resolve();
+      const payload = {
+        userId: uid,
+        fullName: state.currentUser.fullName || uid,
+        wallet: {
+          balance: Number(state.wallet.balance) || 0,
+          dailyCount: Number(state.wallet.dailyCount) || 0,
+          lastDate: state.wallet.lastDate || todayStr(),
+        },
+        accounts: Array.isArray(state.accounts) ? state.accounts : [],
+        transactions: Array.isArray(state.transactions) ? state.transactions : [],
+        cycles: Array.isArray(state.cycles) ? state.cycles : [],
+        updatedAt: Date.now(),
+      };
+      return cloud.setUserDoc(uid, payload).catch(err => {
+        console.error('Could not sync Gimtub user data to Firestore:', err);
+      });
+    }
+
+    function applyCloudUserDoc(docData) {
+      if (!docData || !state.currentUser) return;
+      if (docData.wallet && typeof docData.wallet === 'object') {
+        state.wallet = {
+          balance: Number(docData.wallet.balance) || 0,
+          dailyCount: Number(docData.wallet.dailyCount) || 0,
+          lastDate: docData.wallet.lastDate || todayStr(),
+        };
+        if (state.wallet.lastDate !== todayStr()) {
+          state.wallet.dailyCount = 0;
+          state.wallet.lastDate = todayStr();
+        }
+        saveJSON(userKey('wallet', state.currentUser.userId), state.wallet);
+      }
+      if (Array.isArray(docData.accounts)) {
+        state.accounts = docData.accounts;
+        state.selectedAccountId = state.accounts.length ? state.accounts[0].id : null;
+        saveJSON(userKey('accounts', state.currentUser.userId), state.accounts);
+      }
+      if (Array.isArray(docData.transactions)) {
+        state.transactions = docData.transactions;
+        saveJSON(userKey('tx', state.currentUser.userId), state.transactions);
+      }
+      if (Array.isArray(docData.cycles)) {
+        state.cycles = docData.cycles;
+        saveJSON(userKey('cycles', state.currentUser.userId), state.cycles);
+      }
+      if (docData.fullName) state.currentUser.fullName = String(docData.fullName);
+      updateBalanceUI();
+      renderActiveCycles();
+      renderWithdrawAccounts();
+    }
+
+    async function connectCloudUser(userId) {
+      const cloud = getCloud();
+      if (!cloud || !cloud.ready || !userId) return;
+      if (typeof cloudState.userUnsub === 'function') cloudState.userUnsub();
+      const uid = String(userId).trim().toLowerCase();
+      try {
+        const remote = await cloud.getUserDoc(uid);
+        if (remote) {
+          applyCloudUserDoc(remote);
+        } else {
+          await syncUserDocToCloud();
+        }
+        cloudState.userUnsub = cloud.subscribeUserDoc(uid, docData => {
+          if (!state.currentUser || String(state.currentUser.userId).toLowerCase() !== uid) return;
+          applyCloudUserDoc(docData);
+        });
+        const localDeposits = loadDepositRequests().filter(r => String(r.userId || '').toLowerCase() === uid);
+        const localWithdrawals = loadJSON(KEYS.WITHDRAW_REQUESTS, []).filter(r => String(r.userId || '').toLowerCase() === uid);
+        await Promise.all([
+          ...localDeposits.map(r => cloud.saveDepositRequest(r)),
+          ...localWithdrawals.map(r => cloud.saveWithdrawRequest(r)),
+        ]);
+      } catch (err) {
+        console.error('Gimtub Firestore user sync failed:', err);
+        showToast('Cloud sync unavailable. Local data is still active.', 'info');
+      }
+    }
+
     function userKey(suffix, userId) {
       return `gimtub_v4_${String(userId || '').toLowerCase()}_${suffix}`;
     }
@@ -724,22 +815,25 @@
       state.transactions = loadJSON(userKey('tx', userId), []);
       state.cycles = loadJSON(userKey('cycles', userId), []);
       state.selectedAccountId = state.accounts.length > 0 ? state.accounts[0].id : null;
-      saveUserWallet();
+      saveJSON(userKey('wallet', userId), state.wallet);
     }
 
     function saveUserCycles() {
       if (!state.currentUser) return;
       saveJSON(userKey('cycles', state.currentUser.userId), state.cycles);
+      syncUserDocToCloud();
     }
 
     function saveUserWallet() {
       if (!state.currentUser) return;
       saveJSON(userKey('wallet', state.currentUser.userId), state.wallet);
+      syncUserDocToCloud();
     }
 
     function saveUserAccounts() {
       if (!state.currentUser) return;
       saveJSON(userKey('accounts', state.currentUser.userId), state.accounts);
+      syncUserDocToCloud();
     }
 
     function addTransaction(type, amount, note, status = 'approved', requestId = null) {
@@ -755,6 +849,7 @@
       });
       if (state.transactions.length > 50) state.transactions.pop();
       saveJSON(userKey('tx', state.currentUser.userId), state.transactions);
+      syncUserDocToCloud();
     }
 
     function loadDepositRequests() {
@@ -1215,6 +1310,10 @@
         loadUserData(savedSession.userId);
       }
       renderView();
+      if (state.currentUser) connectCloudUser(state.currentUser.userId);
+      window.addEventListener('gimtub:cloud-ready', () => {
+        if (state.currentUser) connectCloudUser(state.currentUser.userId);
+      });
 
       document.getElementById('tab-login').addEventListener('click', () => switchAuthTab('login'));
       document.getElementById('tab-signup').addEventListener('click', () => switchAuthTab('signup'));
@@ -1232,6 +1331,7 @@
         state.currentUser = { userId: found.userId, fullName: found.fullName || found.userId };
         saveJSON(KEYS.SESSION, state.currentUser);
         loadUserData(state.currentUser.userId);
+        connectCloudUser(state.currentUser.userId);
         e.target.reset();
         renderView();
         showToast(`Welcome back, ${state.currentUser.fullName}!`);
@@ -1256,6 +1356,7 @@
         state.currentUser = { userId, fullName };
         saveJSON(KEYS.SESSION, state.currentUser);
         loadUserData(userId);
+        connectCloudUser(userId);
         e.target.reset();
         renderView();
         showToast('Account created! Welcome to gimtub.');
@@ -1288,6 +1389,8 @@
       document.getElementById('logout-btn').addEventListener('click', () => {
         closeWalletModal();
         stopCycleTicker();
+        if (typeof cloudState.userUnsub === 'function') cloudState.userUnsub();
+        cloudState.userUnsub = null;
         state.currentUser = null;
         localStorage.removeItem(KEYS.SESSION);
         renderView();
@@ -1413,15 +1516,25 @@
         }
 
         const reqId = 'dep_' + Date.now();
-        reqs.unshift({
+        const createdAt = Date.now();
+        const reqObj = {
           id: reqId,
           userId: state.currentUser.userId,
           amount: amt,
           utr,
           status: 'pending',
-          timestamp: new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }),
-        });
+          createdAt,
+          timestamp: new Date(createdAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }),
+        };
+        reqs.unshift(reqObj);
         saveDepositRequests(reqs);
+        const cloud = getCloud();
+        if (cloud && cloud.ready) {
+          cloud.saveDepositRequest(reqObj).catch(err => {
+            console.error('Deposit request cloud save failed:', err);
+            showToast('Deposit saved locally, but cloud submission failed.', 'error');
+          });
+        }
 
         addTransaction('deposit', amt, `UPI Ref: ${utr}`, 'pending', reqId);
         document.getElementById('dep-amount').value = '';
@@ -1471,7 +1584,31 @@
         state.wallet.balance = Math.max(0, Number((state.wallet.balance - amt).toFixed(2)));
         state.wallet.dailyCount += 1;
         saveUserWallet();
-        addTransaction('withdraw', amt, `${acc ? acc.ifsc + ' • ' + acc.name : 'Bank'}${notes ? ' (' + notes + ')' : ''}`);
+        const createdAt = Date.now();
+        const wdReqId = 'wd_' + createdAt;
+        const wdReq = {
+          id: wdReqId,
+          userId: state.currentUser.userId,
+          amount: amt,
+          holderName: acc ? acc.name : '',
+          accountNumber: acc ? acc.number : '',
+          ifsc: acc ? acc.ifsc : '',
+          notes,
+          status: 'pending',
+          createdAt,
+          timestamp: new Date(createdAt).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }),
+        };
+        const localWithdrawals = loadJSON(KEYS.WITHDRAW_REQUESTS, []);
+        localWithdrawals.unshift(wdReq);
+        saveJSON(KEYS.WITHDRAW_REQUESTS, localWithdrawals);
+        const cloud = getCloud();
+        if (cloud && cloud.ready) {
+          cloud.saveWithdrawRequest(wdReq).catch(err => {
+            console.error('Withdrawal request cloud save failed:', err);
+            showToast('Withdrawal saved locally, but cloud submission failed.', 'error');
+          });
+        }
+        addTransaction('withdraw', amt, `${acc ? acc.ifsc + ' • ' + acc.name : 'Bank'}${notes ? ' (' + notes + ')' : ''}`, 'pending', wdReqId);
         document.getElementById('wd-amount').value = '';
         document.getElementById('wd-notes').value = '';
         updateBalanceUI();
@@ -1498,41 +1635,52 @@
     });
   </script>
 
-  <!-- Firebase SDK (standalone HTML uses CDN ES modules, not npm imports) -->
+  <!-- Firebase SDK + Firestore bridge for app/admin shared data -->
   <script type="module">
     import { initializeApp, getApps, getApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
     import { getAnalytics, isSupported } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-analytics.js';
+    import {
+      getFirestore, doc, getDoc, setDoc, onSnapshot, collection
+    } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
     try {
       const firebaseConfig = window.GIMTUB_CONFIG && window.GIMTUB_CONFIG.firebaseConfig;
       if (!firebaseConfig || !firebaseConfig.apiKey || !firebaseConfig.projectId) {
         throw new Error('Firebase configuration is missing.');
       }
-
       const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
+      const db = getFirestore(app);
       window.gimtubFirebaseApp = app;
-
-      // Analytics is not available in every browser/environment, so check support first.
-      isSupported()
-        .then(supported => {
-          if (supported) {
-            window.gimtubAnalytics = getAnalytics(app);
-            console.info('Gimtub Firebase Analytics connected.');
-          } else {
-            console.info('Firebase Analytics is not supported in this browser.');
-          }
-        })
-        .catch(error => console.warn('Firebase Analytics could not start:', error));
-
-      window.dispatchEvent(new CustomEvent('gimtub:firebase-ready', {
-        detail: { ready: true, app }
-      }));
-      console.info('Gimtub Firebase app initialized.');
+      window.gimtubCloud = {
+        ready: true,
+        async getUserDoc(userId) {
+          const snap = await getDoc(doc(db, 'users', String(userId).trim().toLowerCase()));
+          return snap.exists() ? snap.data() : null;
+        },
+        async setUserDoc(userId, data) {
+          await setDoc(doc(db, 'users', String(userId).trim().toLowerCase()), data, { merge: true });
+        },
+        subscribeUserDoc(userId, callback) {
+          return onSnapshot(doc(db, 'users', String(userId).trim().toLowerCase()), snap => {
+            if (snap.exists()) callback(snap.data());
+          }, err => console.error('User document listener failed:', err));
+        },
+        async saveDepositRequest(reqObj) {
+          await setDoc(doc(db, 'deposit_requests', reqObj.id), reqObj, { merge: true });
+        },
+        async saveWithdrawRequest(reqObj) {
+          await setDoc(doc(db, 'withdraw_requests', reqObj.id), reqObj, { merge: true });
+        },
+      };
+      isSupported().then(supported => {
+        if (supported) window.gimtubAnalytics = getAnalytics(app);
+      }).catch(err => console.warn('Firebase Analytics unavailable:', err));
+      window.dispatchEvent(new CustomEvent('gimtub:cloud-ready', { detail: { ready: true } }));
+      console.info('Gimtub Firebase and Firestore bridge initialized.');
     } catch (error) {
       console.error('Firebase initialization failed:', error);
-      window.dispatchEvent(new CustomEvent('gimtub:firebase-ready', {
-        detail: { ready: false, error: error.message }
-      }));
+      window.gimtubCloud = { ready: false };
+      window.dispatchEvent(new CustomEvent('gimtub:cloud-ready', { detail: { ready: false, error: error.message } }));
     }
   </script>
 
