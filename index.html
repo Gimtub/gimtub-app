@@ -1,0 +1,1511 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>gimtub - Online Marketplace</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #f4f6fb;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.2s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="bg-[#f4f6fb] text-slate-900 min-h-screen antialiased">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-[120] flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ===================================================================== -->
+  <!-- VIEW 1: AUTH SCREEN (NO OTP, USER ID & PASSWORD)                      -->
+  <!-- ===================================================================== -->
+  <section id="auth-view" class="min-h-screen flex flex-col items-center justify-center px-4 py-10 bg-[#f4f6fb]">
+    <!-- Custom SVG Logo & Two-Tone Wordmark -->
+    <div class="mb-7 text-center animate-fade-in">
+      <div class="inline-flex items-center gap-3 mb-2.5">
+        <div class="w-12 h-12 rounded-2xl shadow-lg shadow-purple-200/80 shrink-0">
+          <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-full h-full">
+            <defs>
+              <linearGradient id="gt-grad-auth" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#4f46e5" />
+                <stop offset="55%" stop-color="#9333ea" />
+                <stop offset="100%" stop-color="#f59e0b" />
+              </linearGradient>
+            </defs>
+            <rect width="64" height="64" rx="18" fill="url(#gt-grad-auth)" />
+            <path d="M23 22V18C23 13.03 27.03 9 32 9C36.97 9 41 13.03 41 18V22" stroke="white" stroke-width="4" stroke-linecap="round" />
+            <path d="M44 30.5C42.2 26.2 37.6 23.5 32.2 23.5C24.4 23.5 18.5 29.3 18.5 37C18.5 44.7 24.4 50.5 32.4 50.5C39.6 50.5 45.2 45.8 46 38.8H32.5" stroke="white" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M49 11L50.8 15.2L55 17L50.8 18.8L49 23L47.2 18.8L43 17L47.2 15.2L49 11Z" fill="#fde047" />
+          </svg>
+        </div>
+        <span class="text-4xl font-black tracking-tighter leading-none select-none">
+          <span class="text-indigo-700">gim</span><span class="text-amber-500">tub.</span>
+        </span>
+      </div>
+      <p class="text-sm text-slate-500 max-w-xs mx-auto">Online Marketplace. Direct secure access with User ID &amp; Password.</p>
+    </div>
+
+    <!-- Auth Card -->
+    <div class="w-full max-w-md bg-white rounded-2xl shadow-xl shadow-slate-200/70 border border-slate-100 overflow-hidden animate-fade-in">
+      <!-- Tabs -->
+      <div class="grid grid-cols-2 bg-slate-50 p-1.5 gap-1 border-b border-slate-100">
+        <button id="tab-login" type="button" class="py-2.5 text-sm font-semibold rounded-xl transition bg-white text-indigo-700 shadow-sm">
+          Login
+        </button>
+        <button id="tab-signup" type="button" class="py-2.5 text-sm font-semibold rounded-xl transition text-slate-500 hover:text-slate-700">
+          Sign Up
+        </button>
+      </div>
+
+      <div class="p-6 sm:p-8">
+        <!-- No OTP Badge -->
+        <div class="flex items-center gap-2 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-100 rounded-xl px-3 py-2 mb-5">
+          <svg class="w-4 h-4 shrink-0 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <span>No OTP required &bull; Direct Login with User ID &amp; Password</span>
+        </div>
+
+        <!-- Inline Error Message -->
+        <div id="auth-error" class="hidden mb-4 text-sm text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2.5"></div>
+
+        <!-- Login Form -->
+        <form id="login-form" class="space-y-4" novalidate>
+          <div>
+            <label for="login-userid" class="block text-sm font-medium text-slate-700 mb-1.5">User ID</label>
+            <input id="login-userid" type="text" required autocomplete="username" placeholder="Enter your User ID"
+              class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition" />
+          </div>
+          <div>
+            <label for="login-password" class="block text-sm font-medium text-slate-700 mb-1.5">Password</label>
+            <input id="login-password" type="password" required autocomplete="current-password" placeholder="Enter your password"
+              class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition" />
+          </div>
+          <button type="submit"
+            class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white text-sm font-semibold shadow-md shadow-indigo-200 transition">
+            Login to gimtub
+          </button>
+          <p class="text-center text-xs text-slate-500 pt-1">
+            New to gimtub?
+            <button type="button" id="goto-signup-link" class="font-semibold text-indigo-600 hover:underline">Create an account</button>
+          </p>
+        </form>
+
+        <!-- Sign Up Form -->
+        <form id="signup-form" class="hidden space-y-4" novalidate>
+          <div>
+            <label for="signup-fullname" class="block text-sm font-medium text-slate-700 mb-1.5">Full Name</label>
+            <input id="signup-fullname" type="text" required autocomplete="name" placeholder="Enter your full name"
+              class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition" />
+          </div>
+          <div>
+            <label for="signup-userid" class="block text-sm font-medium text-slate-700 mb-1.5">Create User ID</label>
+            <input id="signup-userid" type="text" required autocomplete="username" placeholder="Choose a unique User ID"
+              class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition" />
+          </div>
+          <div>
+            <label for="signup-password" class="block text-sm font-medium text-slate-700 mb-1.5">Password</label>
+            <input id="signup-password" type="password" required autocomplete="new-password" placeholder="Minimum 6 characters"
+              class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition" />
+          </div>
+          <div>
+            <label for="signup-confirm" class="block text-sm font-medium text-slate-700 mb-1.5">Confirm Password</label>
+            <input id="signup-confirm" type="password" required autocomplete="new-password" placeholder="Re-enter your password"
+              class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition" />
+          </div>
+          <button type="submit"
+            class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.99] text-white text-sm font-semibold shadow-md shadow-indigo-200 transition">
+            Create Account &amp; Enter gimtub
+          </button>
+          <p class="text-center text-xs text-slate-500 pt-1">
+            Already have an account?
+            <button type="button" id="goto-login-link" class="font-semibold text-indigo-600 hover:underline">Login here</button>
+          </p>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- VIEW 2: MAIN APP (NO HERO BANNER, SEARCH, ACTIVE CYCLES & 5 PLANS)    -->
+  <!-- ===================================================================== -->
+  <div id="app-view" class="hidden min-h-screen flex flex-col bg-[#f4f6fb]">
+    <!-- Sticky Top Navbar -->
+    <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 shadow-sm">
+      <div class="max-w-2xl mx-auto px-3 sm:px-5">
+        <div class="flex items-center justify-between h-16 gap-2">
+          <!-- Left: Logo + gimtub. -->
+          <div id="brand-home-btn" class="flex items-center gap-1.5 sm:gap-2 shrink-0 cursor-pointer">
+            <div class="w-8 h-8 sm:w-10 sm:h-10 rounded-xl shadow-md shadow-purple-200/70 shrink-0">
+              <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-full h-full">
+                <defs>
+                  <linearGradient id="gt-grad-nav" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+                    <stop offset="0%" stop-color="#4f46e5" />
+                    <stop offset="55%" stop-color="#9333ea" />
+                    <stop offset="100%" stop-color="#f59e0b" />
+                  </linearGradient>
+                </defs>
+                <rect width="64" height="64" rx="18" fill="url(#gt-grad-nav)" />
+                <path d="M23 22V18C23 13.03 27.03 9 32 9C36.97 9 41 13.03 41 18V22" stroke="white" stroke-width="4" stroke-linecap="round" />
+                <path d="M44 30.5C42.2 26.2 37.6 23.5 32.2 23.5C24.4 23.5 18.5 29.3 18.5 37C18.5 44.7 24.4 50.5 32.4 50.5C39.6 50.5 45.2 45.8 46 38.8H32.5" stroke="white" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round" />
+                <path d="M49 11L50.8 15.2L55 17L50.8 18.8L49 23L47.2 18.8L43 17L47.2 15.2L49 11Z" fill="#fde047" />
+              </svg>
+            </div>
+            <span class="text-lg sm:text-2xl font-black tracking-tighter leading-none select-none">
+              <span class="text-indigo-700">gim</span><span class="text-amber-500">tub.</span>
+            </span>
+          </div>
+
+          <!-- Right: Balance Pill + Deposit + Withdraw -->
+          <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <!-- Clickable Green Balance Pill -->
+            <button id="open-wallet-btn" type="button" title="View Wallet Balance &amp; History"
+              class="inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-full bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-[11px] sm:text-sm font-bold shadow-sm transition active:scale-95 whitespace-nowrap">
+              <svg class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 7.5A2.5 2.5 0 015.5 5h13A2.5 2.5 0 0121 7.5v9a2.5 2.5 0 01-2.5 2.5h-13A2.5 2.5 0 013 16.5v-9z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M16 12h2" />
+              </svg>
+              <span id="nav-balance-amount">₹0.00</span>
+            </button>
+
+            <!-- + Deposit Button (#3c0949) -->
+            <button id="open-deposit-btn" type="button"
+              class="inline-flex items-center gap-1 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-full bg-[#3c0949] hover:bg-purple-900 text-white text-[11px] sm:text-sm font-semibold shadow-sm transition active:scale-95 whitespace-nowrap">
+              <span>+ Deposit</span>
+            </button>
+
+            <!-- Withdraw Button (Outlined Purple) -->
+            <button id="open-withdraw-btn" type="button"
+              class="inline-flex items-center gap-1 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-full border border-purple-300 bg-purple-50 hover:bg-purple-100 text-[#3c0949] text-[11px] sm:text-sm font-semibold transition active:scale-95 whitespace-nowrap">
+              <span>Withdraw</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 max-w-2xl w-full mx-auto px-3 sm:px-5 py-4">
+      <!-- Clean Search Bar -->
+      <div class="mb-4">
+        <div class="relative">
+          <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z" />
+          </svg>
+          <input id="search-input" type="text" placeholder="Search plans on gimtub..."
+            class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white border border-slate-200 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-500/20 text-sm outline-none transition shadow-sm" />
+        </div>
+      </div>
+
+      <!-- Active 30-Minute Cycles Section -->
+      <section id="active-cycles-section" class="hidden mb-5">
+        <div class="flex items-center justify-between mb-2.5">
+          <h2 class="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span>Active Cycles</span>
+          </h2>
+          <span id="active-cycles-count" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">0 Running</span>
+        </div>
+        <div id="active-cycles-list" class="flex flex-col gap-3"></div>
+      </section>
+
+      <!-- Vertical Single-Column Plan Card List -->
+      <section id="plan-list" class="flex flex-col gap-3.5"></section>
+
+      <!-- Empty Search State -->
+      <div id="empty-state" class="hidden text-center py-14 px-4 bg-white rounded-2xl border border-slate-200">
+        <h3 class="text-base font-bold text-slate-800 mb-1">No matching plans found</h3>
+        <p class="text-sm text-slate-500 mb-4">Try clearing your search to view all 5 plans.</p>
+        <button id="clear-search-btn" type="button"
+          class="px-4 py-2 rounded-full bg-[#22b8f0] hover:bg-[#1aa3d9] text-white text-xs font-bold transition">
+          Show All Plans
+        </button>
+      </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-slate-200 bg-white mt-8">
+      <div class="max-w-2xl mx-auto px-4 py-4 flex flex-col sm:flex-row items-center justify-between gap-1 text-xs text-slate-500">
+        <p><span class="font-bold text-indigo-700">gimtub.</span> — Online Marketplace. All prices in INR (₹).</p>
+        <p>&copy; <span id="footer-year"></span> gimtub.</p>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 1: WALLET BALANCE & HISTORY (LOGOUT ONLY)                       -->
+  <!-- ===================================================================== -->
+  <div id="wallet-modal" class="fixed inset-0 z-[60] hidden flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+    <div class="w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-100 overflow-hidden animate-fade-in max-h-[90vh] flex flex-col">
+      <!-- Header -->
+      <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100 shrink-0">
+        <h3 class="text-base font-extrabold text-slate-900">Wallet Balance</h3>
+        <button id="close-wallet-btn" type="button" class="w-8 h-8 rounded-lg hover:bg-slate-100 flex items-center justify-center text-slate-500 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-4">
+        <!-- Balance Card -->
+        <div class="rounded-2xl bg-gradient-to-br from-[#3c0949] to-indigo-800 text-white p-5 shadow-md">
+          <p class="text-xs font-medium text-purple-200">Available Balance</p>
+          <p id="modal-balance-amount" class="text-3xl font-black tracking-tight mt-1">₹0.00</p>
+          <div class="grid grid-cols-2 gap-3 mt-4 pt-3 border-t border-white/15">
+            <div>
+              <p class="text-[10px] text-purple-200 uppercase font-semibold">Total Deposited</p>
+              <p id="modal-total-deposited" class="text-sm font-bold text-emerald-300 mt-0.5">₹0.00</p>
+            </div>
+            <div>
+              <p class="text-[10px] text-purple-200 uppercase font-semibold">Total Withdrawn</p>
+              <p id="modal-total-withdrawn" class="text-sm font-bold text-amber-300 mt-0.5">₹0.00</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quick Actions -->
+        <div class="grid grid-cols-2 gap-2.5">
+          <button id="wallet-goto-deposit-btn" type="button"
+            class="py-2.5 rounded-xl bg-[#3c0949] hover:bg-purple-900 text-white text-xs font-bold shadow-sm transition active:scale-95">
+            + Deposit
+          </button>
+          <button id="wallet-goto-withdraw-btn" type="button"
+            class="py-2.5 rounded-xl border border-purple-300 bg-purple-50 hover:bg-purple-100 text-[#3c0949] text-xs font-bold transition active:scale-95">
+            Withdraw
+          </button>
+        </div>
+
+        <!-- Transaction History -->
+        <div>
+          <h4 class="text-xs font-extrabold text-slate-700 uppercase tracking-wide mb-2">Transaction History</h4>
+          <div id="transaction-list" class="space-y-2 max-h-56 overflow-y-auto pr-1"></div>
+        </div>
+
+        <!-- Logged-in User & Logout ONLY -->
+        <div class="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <p class="text-[10px] font-medium text-slate-400 uppercase">Logged in as</p>
+            <p id="modal-username" class="text-xs font-bold text-slate-800 truncate">Member</p>
+          </div>
+          <button id="logout-btn" type="button"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition active:scale-95 shrink-0">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+            </svg>
+            <span>Logout</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 2: CONFIRM LEASE                                                -->
+  <!-- ===================================================================== -->
+  <div id="lease-modal" class="fixed inset-0 z-[65] hidden flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+    <div class="w-full max-w-sm bg-white rounded-2xl shadow-2xl border border-slate-100 overflow-hidden animate-fade-in">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100">
+        <h3 class="text-base font-extrabold text-slate-900">Confirm Lease</h3>
+        <button id="close-lease-btn" type="button" class="w-8 h-8 rounded-lg hover:bg-slate-100 flex items-center justify-center text-slate-500 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="p-5 space-y-4">
+        <div id="lease-plan-summary" class="flex items-center gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200/80"></div>
+        <div class="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs">
+          <span class="font-medium text-emerald-800">Available Wallet Balance</span>
+          <span id="lease-available-balance" class="font-extrabold text-emerald-800">₹0.00</span>
+        </div>
+        <p id="lease-insufficient-msg" class="hidden text-xs font-medium text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2">
+          Insufficient balance. Please deposit funds to lease this plan.
+        </p>
+        <div class="flex items-center justify-end gap-2 pt-1">
+          <button id="cancel-lease-btn" type="button" class="px-4 py-2 rounded-full border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 transition">
+            Cancel
+          </button>
+          <button id="lease-deposit-btn" type="button" class="hidden px-4 py-2 rounded-full bg-[#3c0949] hover:bg-purple-900 text-white text-xs font-bold shadow-sm transition">
+            + Deposit Now
+          </button>
+          <button id="lease-confirm-btn" type="button" class="px-5 py-2 rounded-full bg-[#22b8f0] hover:bg-[#1aa3d9] text-white text-xs font-bold shadow-sm transition">
+            Confirm Lease
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 3: ADD NEW BANK ACCOUNT                                         -->
+  <!-- ===================================================================== -->
+  <div id="add-account-modal" class="fixed inset-0 z-[70] hidden flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+    <div class="w-full max-w-sm bg-white rounded-2xl shadow-2xl border border-slate-100 overflow-hidden animate-fade-in">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-slate-100">
+        <h3 class="text-base font-extrabold text-slate-900">Add Bank Account</h3>
+        <button id="close-add-acc-btn" type="button" class="w-8 h-8 rounded-lg hover:bg-slate-100 flex items-center justify-center text-slate-500 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <form id="add-account-form" class="p-5 space-y-3.5">
+        <div>
+          <label for="add-acc-ifsc" class="block text-xs font-bold text-slate-700 mb-1">IFSC Code*</label>
+          <input id="add-acc-ifsc" type="text" required placeholder="e.g. SBIN0001234"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm uppercase focus:outline-none focus:ring-2 focus:ring-purple-500/30 focus:border-[#3c0949]" />
+        </div>
+        <div>
+          <label for="add-acc-num" class="block text-xs font-bold text-slate-700 mb-1">Account Number*</label>
+          <input id="add-acc-num" type="text" required placeholder="Enter bank account number"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500/30 focus:border-[#3c0949]" />
+        </div>
+        <div>
+          <label for="add-acc-name" class="block text-xs font-bold text-slate-700 mb-1">Account Holder Name*</label>
+          <input id="add-acc-name" type="text" required placeholder="Full name as in bank"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm uppercase focus:outline-none focus:ring-2 focus:ring-purple-500/30 focus:border-[#3c0949]" />
+        </div>
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button id="cancel-add-acc-btn" type="button" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 transition">
+            Cancel
+          </button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-[#3c0949] hover:bg-purple-900 text-white text-xs font-bold shadow-sm transition">
+            Save Account
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- FULL-SCREEN OVERLAY 1: DEPOSIT (#deposit-view)                        -->
+  <!-- ===================================================================== -->
+  <div id="deposit-view" class="fixed inset-0 z-50 hidden bg-[#f4f6fb] overflow-y-auto flex flex-col">
+    <!-- Deep Purple Header -->
+    <div class="sticky top-0 z-10 bg-[#3c0949] text-white px-4 py-3.5 flex items-center gap-3 shadow-md">
+      <button id="close-deposit-btn" type="button" aria-label="Back"
+        class="w-9 h-9 rounded-xl bg-white/15 hover:bg-white/25 flex items-center justify-center transition active:scale-95">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+        </svg>
+      </button>
+      <h2 class="text-lg font-bold tracking-tight">Deposit</h2>
+    </div>
+
+    <div class="max-w-lg w-full mx-auto p-4 sm:p-5 flex-1">
+      <!-- STEP 1: Amount & 5 Preset Buttons -->
+      <div id="dep-step-1" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-4">
+        <!-- Single Full-Width UPI Button -->
+        <div>
+          <button type="button" class="w-full py-2.5 rounded-xl bg-[#0f172a] text-white text-sm font-bold tracking-wide shadow-sm cursor-default">
+            UPI
+          </button>
+          <p class="mt-2.5 text-xs text-rose-600 bg-rose-50 border border-rose-100 rounded-xl px-3 py-2 font-medium">
+            Disclaimer: Payments are processed securely via UPI.
+          </p>
+        </div>
+
+        <!-- Amount Input -->
+        <div>
+          <label for="dep-amount" class="block text-sm font-bold text-slate-900 mb-1.5">Amount*</label>
+          <div class="relative flex items-center">
+            <span class="absolute left-3.5 text-base font-bold text-slate-500">₹</span>
+            <input id="dep-amount" type="number" min="149" max="4999" step="1" placeholder="Enter Amount"
+              class="w-full pl-9 pr-14 py-3 rounded-xl border border-slate-300 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-purple-500/30 focus:border-[#3c0949]" />
+            <span class="absolute right-3.5 text-xs font-extrabold text-slate-600">INR</span>
+          </div>
+          <div class="mt-1.5">
+            <button id="dep-clear-btn" type="button" class="text-xs font-semibold text-blue-600 hover:underline">Clear</button>
+          </div>
+        </div>
+
+        <!-- Exactly 5 Preset Buttons -->
+        <div id="dep-preset-grid" class="grid grid-cols-3 sm:grid-cols-5 gap-2">
+          <button type="button" data-amount="149" class="dep-preset-btn py-2.5 rounded-lg border border-[#3c0949]/60 text-[#3c0949] text-xs font-bold hover:bg-purple-50 active:scale-95 transition">₹149</button>
+          <button type="button" data-amount="399" class="dep-preset-btn py-2.5 rounded-lg border border-[#3c0949]/60 text-[#3c0949] text-xs font-bold hover:bg-purple-50 active:scale-95 transition">₹399</button>
+          <button type="button" data-amount="999" class="dep-preset-btn py-2.5 rounded-lg border border-[#3c0949]/60 text-[#3c0949] text-xs font-bold hover:bg-purple-50 active:scale-95 transition">₹999</button>
+          <button type="button" data-amount="1999" class="dep-preset-btn py-2.5 rounded-lg border border-[#3c0949]/60 text-[#3c0949] text-xs font-bold hover:bg-purple-50 active:scale-95 transition">₹1999</button>
+          <button type="button" data-amount="4999" class="dep-preset-btn py-2.5 rounded-lg border border-[#3c0949]/60 text-[#3c0949] text-xs font-bold hover:bg-purple-50 active:scale-95 transition">₹4999</button>
+        </div>
+
+        <!-- Notes -->
+        <div class="space-y-1.5 text-xs text-slate-500 pt-1">
+          <p>Note: Minimum deposit amount is ₹149 and Maximum deposit amount is ₹4999.</p>
+          <p>Note: Please allow 5 mins for the deposit amount to be credited after verification.</p>
+        </div>
+
+        <!-- Next Button -->
+        <button id="dep-next-btn" type="button" disabled
+          class="w-full py-3 rounded-xl bg-[#d8b4fe] text-white font-semibold text-sm cursor-not-allowed transition">
+          Next
+        </button>
+      </div>
+
+      <!-- STEP 2: UPI QR PAYMENT & 12-DIGIT UTR SUBMISSION -->
+      <div id="dep-step-2" class="hidden bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-bold text-slate-900">Complete UPI Payment</h3>
+          <button id="dep-back-step1-btn" type="button" class="text-xs font-semibold text-[#3c0949] hover:underline">&larr; Change Amount</button>
+        </div>
+
+        <div class="rounded-xl bg-purple-50 border border-purple-200 p-4 text-center">
+          <p class="text-xs font-medium text-purple-700">Amount to Pay</p>
+          <p id="dep-confirm-amount" class="text-3xl font-black text-[#3c0949] mt-0.5">₹0.00</p>
+        </div>
+
+        <!-- Clean White UPI QR Payment Card -->
+        <div class="rounded-2xl bg-white border border-slate-200 shadow-sm p-5 flex flex-col items-center text-center">
+          <div id="upi-qr-container" class="p-3 bg-white rounded-2xl border border-slate-200 shadow-inner flex items-center justify-center min-w-[204px] min-h-[204px]"></div>
+          <p id="upi-qr-fallback" class="hidden text-xs text-rose-600 bg-rose-50 border border-rose-100 rounded-xl px-3 py-2 mt-2">
+            QR preview unavailable. Please copy the UPI ID below or tap &ldquo;Pay via UPI App&rdquo;.
+          </p>
+
+          <div class="mt-4 space-y-0.5 text-sm">
+            <p class="text-slate-600 font-medium">UPI ID: <span id="merchant-upi-text" class="font-extrabold text-slate-900">sat123789@slc</span></p>
+          </div>
+
+          <div class="w-full grid grid-cols-2 gap-2.5 mt-4">
+            <button id="copy-upi-btn" type="button"
+              class="py-2.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold active:scale-95 transition">
+              Copy UPI ID
+            </button>
+            <a id="pay-upi-app-link" href="#"
+              class="py-2.5 px-3 rounded-xl bg-[#7c00d4] hover:bg-purple-800 text-white text-xs font-bold text-center shadow-sm active:scale-95 transition">
+              Pay via UPI App
+            </a>
+          </div>
+        </div>
+
+        <form id="dep-confirm-form" class="space-y-4">
+          <div>
+            <label for="dep-utr-input" class="block text-xs font-bold text-slate-700 mb-1.5">UTR / Reference Number* (12 digits)</label>
+            <input id="dep-utr-input" type="text" inputmode="numeric" maxlength="12" required pattern="\d{12}" placeholder="Enter 12-digit UTR after payment"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-mono tracking-wider focus:outline-none focus:ring-2 focus:ring-purple-500/30 focus:border-[#3c0949]" />
+            <p class="text-[11px] text-slate-500 mt-1">Only exact 12-digit numeric UTR is accepted. Balance updates after payment verification.</p>
+          </div>
+          <button type="submit"
+            class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow-sm active:scale-[0.99] transition">
+            Confirm &amp; Submit Deposit
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- FULL-SCREEN OVERLAY 2: WITHDRAW (#withdraw-view)                      -->
+  <!-- ===================================================================== -->
+  <div id="withdraw-view" class="fixed inset-0 z-50 hidden bg-[#f4f6fb] overflow-y-auto flex flex-col">
+    <!-- Deep Purple Header -->
+    <div class="sticky top-0 z-10 bg-[#3c0949] text-white px-4 py-3.5 flex items-center gap-3 shadow-md">
+      <button id="close-withdraw-btn" type="button" aria-label="Back"
+        class="w-9 h-9 rounded-xl bg-white/15 hover:bg-white/25 flex items-center justify-center transition active:scale-95">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+        </svg>
+      </button>
+      <h2 class="text-lg font-bold tracking-tight">Withdraw</h2>
+    </div>
+
+    <div class="max-w-lg w-full mx-auto p-4 sm:p-5 flex-1">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-4">
+        <!-- Cashable Amount Bar -->
+        <div class="rounded-xl bg-[#3c0949] text-white px-4 py-3 font-bold text-sm shadow-sm">
+          Cashable Amount: ₹<span id="withdraw-balance">0.00</span>
+        </div>
+
+        <!-- Single Full-Width BANK Button -->
+        <button type="button" class="w-full py-2.5 rounded-xl border-2 border-[#3c0949] text-[#3c0949] font-extrabold text-sm bg-white shadow-sm cursor-default">
+          BANK
+        </button>
+
+        <!-- Saved Accounts Row -->
+        <div>
+          <p class="text-sm font-semibold text-slate-900 mb-2">Select Payment Option:</p>
+          <div class="flex gap-3 overflow-x-auto no-scrollbar pb-1 items-stretch">
+            <div id="wd-accounts-container" class="flex gap-3 shrink-0"></div>
+            <button id="open-add-acc-btn" type="button"
+              class="w-32 min-h-[145px] shrink-0 rounded-2xl border-2 border-dashed border-slate-300 hover:border-[#3c0949] bg-slate-50 hover:bg-purple-50/40 flex flex-col items-center justify-center gap-2 text-slate-700 transition">
+              <span class="w-9 h-9 rounded-full bg-slate-200 flex items-center justify-center text-xl font-bold leading-none">+</span>
+              <span class="text-xs font-semibold text-center px-1">Add New Account</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 72hrs Note -->
+        <p class="text-xs text-rose-600 bg-rose-50 border border-rose-100 rounded-xl px-3 py-2">
+          Note: Please allow 72hrs for withdrawal amount to credit, in case of any further delay reach out to customer care.
+        </p>
+
+        <!-- Amount Input -->
+        <div>
+          <label for="wd-amount" class="block text-sm font-bold text-slate-900 mb-1">Amount</label>
+          <input id="wd-amount" type="number" min="1" step="0.01" placeholder="Enter Amount"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500/30 focus:border-[#3c0949]" />
+        </div>
+
+        <!-- Notes Input -->
+        <div>
+          <label for="wd-notes" class="block text-sm font-bold text-slate-900 mb-1">Notes</label>
+          <input id="wd-notes" type="text" placeholder="Enter Notes"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500/30 focus:border-[#3c0949]" />
+        </div>
+
+        <!-- Daily Reminder -->
+        <p class="text-xs text-rose-600 font-medium">
+          Reminder: A maximum of 4 withdrawals are allowed per day. <span id="wd-daily-count" class="font-bold">(0/4 today)</span>
+        </p>
+
+        <!-- Submit Button -->
+        <button id="wd-submit-btn" type="button"
+          class="w-full py-3 rounded-xl bg-[#3c0949] hover:bg-purple-900 text-white font-bold text-sm shadow-sm active:scale-[0.99] transition">
+          Submit
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- JAVASCRIPT                                                            -->
+  <!-- ===================================================================== -->
+  <script>
+    /**
+     * Live Deployment Note:
+     * User accounts, wallets, 30-min cycles, and pending UPI deposit requests
+     * persist in localStorage. For multi-user live production, connect
+     * GIMTUB_CONFIG.firebaseConfig to Firebase Firestore & Hosting and verify
+     * pending UTR deposits from a secure backend.
+     */
+    const GIMTUB_CONFIG = {
+      merchantUpiId: 'sat123789@slc',
+      minDeposit: 149,
+      maxDeposit: 4999,
+      maxDailyWithdrawals: 4,
+      firebaseConfig: {
+        apiKey: '',
+        authDomain: '',
+        projectId: '',
+        storageBucket: '',
+        messagingSenderId: '',
+        appId: '',
+      },
+    };
+
+    const KEYS = {
+      USERS: 'gimtub_users_v4',
+      SESSION: 'gimtub_session_v4',
+      DEPOSIT_REQUESTS: 'gimtub_deposit_requests',
+    };
+
+    const CYCLE_MINUTES = 30;
+    const CYCLE_DURATION_MS = CYCLE_MINUTES * 60 * 1000;
+
+    function getPerMinIncome(totalIncome) {
+      return Number(totalIncome || 0) / CYCLE_MINUTES;
+    }
+
+    const PLANS = [
+      { id: 'plan_149', title: 'TYPE A-149', cycle: `${CYCLE_MINUTES} min`, totalIncome: 299.00, price: 149.00, bg: 'from-sky-500 to-indigo-600' },
+      { id: 'plan_399', title: 'TYPE A-399', cycle: `${CYCLE_MINUTES} min`, totalIncome: 799.00, price: 399.00, bg: 'from-blue-500 to-purple-600' },
+      { id: 'plan_999', title: 'TYPE B-999', cycle: `${CYCLE_MINUTES} min`, totalIncome: 1999.00, price: 999.00, bg: 'from-indigo-500 to-purple-700' },
+      { id: 'plan_1999', title: 'TYPE B-1999', cycle: `${CYCLE_MINUTES} min`, totalIncome: 3999.00, price: 1999.00, bg: 'from-purple-600 to-fuchsia-600' },
+      { id: 'plan_4999', title: 'TYPE C-4999', cycle: `${CYCLE_MINUTES} min`, totalIncome: 9999.00, price: 4999.00, bg: 'from-indigo-600 to-sky-500' },
+    ].map(p => ({ ...p, perMinIncome: Number(getPerMinIncome(p.totalIncome).toFixed(2)) }));
+
+    const state = {
+      currentUser: null,
+      wallet: { balance: 0, dailyCount: 0, lastDate: '' },
+      accounts: [],
+      transactions: [],
+      cycles: [],
+      selectedAccountId: null,
+      selectedPlan: null,
+      pendingDepositAmount: 0,
+      searchQuery: '',
+      cycleInterval: null,
+    };
+
+    function formatINR(num) {
+      return '₹' + Number(num || 0).toFixed(2);
+    }
+
+    function formatDuration(ms) {
+      const totalSec = Math.max(0, Math.floor(ms / 1000));
+      const h = Math.floor(totalSec / 3600);
+      const m = Math.floor((totalSec % 3600) / 60);
+      const s = totalSec % 60;
+      return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function escapeHTML(str) {
+      return String(str || '').replace(/[&<>"']/g, c => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[c]));
+    }
+
+    function todayStr() {
+      return new Date().toISOString().slice(0, 10);
+    }
+
+    function loadJSON(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : fallback;
+      } catch (err) {
+        return fallback;
+      }
+    }
+
+    function saveJSON(key, value) {
+      try {
+        localStorage.setItem(key, JSON.stringify(value));
+      } catch (err) {
+        // Ignore storage quota errors
+      }
+    }
+
+    function userKey(suffix, userId) {
+      return `gimtub_v4_${String(userId || '').toLowerCase()}_${suffix}`;
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-rose-600 text-white',
+        info: 'bg-slate-900 text-white',
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl shadow-lg text-xs sm:text-sm font-semibold animate-fade-in ${colors[type] || colors.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => el.remove(), 260);
+      }, 2800);
+    }
+
+    function loadUserData(userId) {
+      const w = loadJSON(userKey('wallet', userId), { balance: 0, dailyCount: 0, lastDate: todayStr() });
+      if (w.lastDate !== todayStr()) {
+        w.dailyCount = 0;
+        w.lastDate = todayStr();
+      }
+      state.wallet = {
+        balance: Number(w.balance) || 0,
+        dailyCount: Number(w.dailyCount) || 0,
+        lastDate: w.lastDate || todayStr(),
+      };
+      state.accounts = loadJSON(userKey('accounts', userId), []);
+      state.transactions = loadJSON(userKey('tx', userId), []);
+      state.cycles = loadJSON(userKey('cycles', userId), []);
+      state.selectedAccountId = state.accounts.length > 0 ? state.accounts[0].id : null;
+      saveUserWallet();
+    }
+
+    function saveUserCycles() {
+      if (!state.currentUser) return;
+      saveJSON(userKey('cycles', state.currentUser.userId), state.cycles);
+    }
+
+    function saveUserWallet() {
+      if (!state.currentUser) return;
+      saveJSON(userKey('wallet', state.currentUser.userId), state.wallet);
+    }
+
+    function saveUserAccounts() {
+      if (!state.currentUser) return;
+      saveJSON(userKey('accounts', state.currentUser.userId), state.accounts);
+    }
+
+    function addTransaction(type, amount, note, status = 'approved', requestId = null) {
+      if (!state.currentUser) return;
+      state.transactions.unshift({
+        id: 'tx_' + Date.now() + '_' + Math.floor(Math.random() * 1000),
+        type,
+        amount: Number(amount),
+        note: note || '',
+        status,
+        requestId,
+        timestamp: new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }),
+      });
+      if (state.transactions.length > 50) state.transactions.pop();
+      saveJSON(userKey('tx', state.currentUser.userId), state.transactions);
+    }
+
+    function loadDepositRequests() {
+      return loadJSON(KEYS.DEPOSIT_REQUESTS, []);
+    }
+
+    function saveDepositRequests(reqs) {
+      saveJSON(KEYS.DEPOSIT_REQUESTS, reqs);
+    }
+
+    function updateBalanceUI() {
+      const formatted = formatINR(state.wallet.balance);
+      document.getElementById('nav-balance-amount').textContent = formatted;
+      document.getElementById('modal-balance-amount').textContent = formatted;
+      document.getElementById('withdraw-balance').textContent = Number(state.wallet.balance || 0).toFixed(2);
+      document.getElementById('wd-daily-count').textContent = `(${state.wallet.dailyCount}/${GIMTUB_CONFIG.maxDailyWithdrawals} today)`;
+    }
+
+    function renderView() {
+      const authView = document.getElementById('auth-view');
+      const appView = document.getElementById('app-view');
+      if (state.currentUser) {
+        authView.classList.add('hidden');
+        appView.classList.remove('hidden');
+        document.getElementById('modal-username').textContent = state.currentUser.fullName || state.currentUser.userId;
+        updateBalanceUI();
+        renderPlans();
+        renderActiveCycles();
+        startCycleTicker();
+      } else {
+        stopCycleTicker();
+        appView.classList.add('hidden');
+        authView.classList.remove('hidden');
+      }
+    }
+
+    function startCycleTicker() {
+      stopCycleTicker();
+      state.cycleInterval = setInterval(() => {
+        if (!state.currentUser || state.cycles.length === 0) return;
+        updateCycleTimersDOM();
+      }, 1000);
+    }
+
+    function stopCycleTicker() {
+      if (state.cycleInterval) {
+        clearInterval(state.cycleInterval);
+        state.cycleInterval = null;
+      }
+    }
+
+    function renderActiveCycles() {
+      const section = document.getElementById('active-cycles-section');
+      const list = document.getElementById('active-cycles-list');
+      const countBadge = document.getElementById('active-cycles-count');
+      if (!section || !list) return;
+
+      const unclaimed = state.cycles.filter(c => !c.claimed);
+      if (unclaimed.length === 0) {
+        section.classList.add('hidden');
+        list.innerHTML = '';
+        return;
+      }
+
+      section.classList.remove('hidden');
+      const runningCount = unclaimed.filter(c => (c.endTime - Date.now()) > 0).length;
+      countBadge.textContent = runningCount > 0 ? `${runningCount} Running` : `${unclaimed.length} Ready to Claim`;
+
+      const now = Date.now();
+      list.innerHTML = unclaimed.map(c => {
+        const elapsed = Math.min(CYCLE_DURATION_MS, Math.max(0, now - c.startTime));
+        const remaining = Math.max(0, c.endTime - now);
+        const pct = Math.min(100, (elapsed / CYCLE_DURATION_MS) * 100);
+        const earned = Math.min(c.totalIncome, (elapsed / CYCLE_DURATION_MS) * c.totalIncome);
+        const perMin = getPerMinIncome(c.totalIncome);
+        const done = remaining <= 0;
+
+        return `
+          <article data-cycle-id="${c.id}" class="bg-white rounded-2xl border ${done ? 'border-emerald-300 ring-1 ring-emerald-200' : 'border-slate-200/90'} shadow-sm p-3.5 sm:p-4 flex flex-col gap-3">
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <h3 class="text-sm font-black text-slate-900 uppercase truncate">${escapeHTML(c.title)}</h3>
+                  <span class="cycle-status-badge px-2 py-0.5 rounded-full text-[10px] font-bold ${done ? 'bg-emerald-100 text-emerald-700' : 'bg-sky-100 text-sky-700'}">
+                    ${done ? 'Completed' : 'Running'}
+                  </span>
+                </div>
+                <p class="text-[11px] text-slate-500 mt-0.5">${CYCLE_MINUTES} min Cycle &bull; Total Income: <span class="font-bold text-slate-700">${formatINR(c.totalIncome)}</span> &bull; <span class="font-bold text-[#22b8f0]">${formatINR(perMin)}/min</span></p>
+              </div>
+              <div class="text-right shrink-0">
+                <p class="text-[10px] font-medium text-slate-400 uppercase">${done ? 'Ready' : 'Remaining'}</p>
+                <p class="cycle-timer font-mono text-sm font-extrabold ${done ? 'text-emerald-600' : 'text-[#3c0949]'}">${formatDuration(remaining)}</p>
+              </div>
+            </div>
+
+            <div>
+              <div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
+                <div class="cycle-progress h-full rounded-full ${done ? 'bg-emerald-500' : 'bg-gradient-to-r from-[#22b8f0] to-indigo-600'} transition-all duration-500" style="width: ${pct.toFixed(2)}%;"></div>
+              </div>
+              <div class="flex items-center justify-between mt-1.5 text-[11px]">
+                <span class="text-slate-500">Accrued: <span class="cycle-earned font-bold text-emerald-600">${formatINR(earned)}</span></span>
+                <span class="cycle-pct font-semibold text-slate-400">${pct.toFixed(0)}%</span>
+              </div>
+            </div>
+
+            <button type="button" data-claim-id="${c.id}"
+              class="cycle-claim-btn ${done ? '' : 'hidden'} w-full py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white text-xs sm:text-sm font-bold shadow-sm transition">
+              Claim ${formatINR(c.totalIncome)}
+            </button>
+          </article>
+        `;
+      }).join('');
+
+      list.querySelectorAll('.cycle-claim-btn').forEach(btn => {
+        btn.addEventListener('click', () => claimCycle(btn.dataset.claimId));
+      });
+    }
+
+    function updateCycleTimersDOM() {
+      const unclaimed = state.cycles.filter(c => !c.claimed);
+      if (unclaimed.length === 0) return;
+
+      const now = Date.now();
+      let anyJustFinished = false;
+      unclaimed.forEach(c => {
+        const card = document.querySelector(`[data-cycle-id="${c.id}"]`);
+        if (!card) return;
+        const elapsed = Math.min(CYCLE_DURATION_MS, Math.max(0, now - c.startTime));
+        const remaining = Math.max(0, c.endTime - now);
+        const pct = Math.min(100, (elapsed / CYCLE_DURATION_MS) * 100);
+        const earned = Math.min(c.totalIncome, (elapsed / CYCLE_DURATION_MS) * c.totalIncome);
+        const done = remaining <= 0;
+
+        const timerEl = card.querySelector('.cycle-timer');
+        const progEl = card.querySelector('.cycle-progress');
+        const earnedEl = card.querySelector('.cycle-earned');
+        const pctEl = card.querySelector('.cycle-pct');
+        const claimBtn = card.querySelector('.cycle-claim-btn');
+
+        if (timerEl) timerEl.textContent = formatDuration(remaining);
+        if (progEl) progEl.style.width = `${pct.toFixed(2)}%`;
+        if (earnedEl) earnedEl.textContent = formatINR(earned);
+        if (pctEl) pctEl.textContent = `${pct.toFixed(0)}%`;
+        if (done && claimBtn && claimBtn.classList.contains('hidden')) {
+          anyJustFinished = true;
+        }
+      });
+      if (anyJustFinished) {
+        renderActiveCycles();
+      }
+    }
+
+    function claimCycle(cycleId) {
+      const c = state.cycles.find(x => x.id === cycleId && !x.claimed);
+      if (!c) return;
+      if (Date.now() < c.endTime) {
+        showToast('Cycle is still running. Please wait until it finishes.', 'info');
+        return;
+      }
+      c.claimed = true;
+      state.wallet.balance = Number((state.wallet.balance + c.totalIncome).toFixed(2));
+      saveUserCycles();
+      saveUserWallet();
+      addTransaction('deposit', c.totalIncome, `Cycle Claim: ${c.title} (${CYCLE_MINUTES} min)`, 'approved');
+      updateBalanceUI();
+      renderActiveCycles();
+      showToast(`Claimed ${formatINR(c.totalIncome)} from ${c.title}!`);
+    }
+
+    function switchAuthTab(tab) {
+      document.getElementById('auth-error').classList.add('hidden');
+      const loginTab = document.getElementById('tab-login');
+      const signupTab = document.getElementById('tab-signup');
+      const loginForm = document.getElementById('login-form');
+      const signupForm = document.getElementById('signup-form');
+      if (tab === 'login') {
+        loginTab.className = 'py-2.5 text-sm font-semibold rounded-xl transition bg-white text-indigo-700 shadow-sm';
+        signupTab.className = 'py-2.5 text-sm font-semibold rounded-xl transition text-slate-500 hover:text-slate-700';
+        loginForm.classList.remove('hidden');
+        signupForm.classList.add('hidden');
+      } else {
+        signupTab.className = 'py-2.5 text-sm font-semibold rounded-xl transition bg-white text-indigo-700 shadow-sm';
+        loginTab.className = 'py-2.5 text-sm font-semibold rounded-xl transition text-slate-500 hover:text-slate-700';
+        signupForm.classList.remove('hidden');
+        loginForm.classList.add('hidden');
+      }
+    }
+
+    function showAuthError(msg) {
+      const el = document.getElementById('auth-error');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+    }
+
+    function renderPlans() {
+      const list = document.getElementById('plan-list');
+      const empty = document.getElementById('empty-state');
+      const q = state.searchQuery.trim().toLowerCase();
+
+      const filtered = PLANS.filter(p => !q || p.title.toLowerCase().includes(q) || String(p.price).includes(q));
+      if (filtered.length === 0) {
+        list.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+
+      list.innerHTML = filtered.map(p => `
+        <article class="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-3.5 sm:p-4 flex flex-col gap-3">
+          <div class="flex items-start gap-3.5">
+            <div class="relative w-20 h-20 sm:w-24 sm:h-24 shrink-0 rounded-xl bg-gradient-to-br ${p.bg} overflow-hidden flex flex-col items-center justify-center p-2 shadow-sm">
+              <span class="absolute top-1.5 left-1.5 text-[8px] font-black tracking-wider text-white/95 uppercase">GIMTUB</span>
+              <svg class="w-11 h-11 text-white/95 mt-2" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M32 10v44" />
+                <path d="M22 54l10-32 10 32" />
+                <path d="M25 38h14" />
+                <path d="M28 28h8" />
+                <path d="M24 18a11 11 0 0 1 16 0" opacity="0.85" />
+                <path d="M19 13a18 18 0 0 1 26 0" opacity="0.6" />
+                <circle cx="32" cy="10" r="2.5" fill="currentColor" />
+              </svg>
+            </div>
+
+            <div class="flex-1 min-w-0">
+              <h3 class="text-sm sm:text-base font-black text-slate-900 tracking-tight uppercase leading-tight truncate">${escapeHTML(p.title)}</h3>
+              <p class="text-xs font-medium text-slate-600 mt-1">
+                Cycle: <span class="font-bold text-[#22b8f0]">${escapeHTML(p.cycle)}</span>
+              </p>
+              <div class="grid grid-cols-2 gap-2 mt-2.5">
+                <div>
+                  <p class="text-sm font-bold text-[#22b8f0] leading-tight">${formatINR(p.perMinIncome)}/min</p>
+                  <p class="text-[11px] text-slate-400">Per min income</p>
+                </div>
+                <div>
+                  <p class="text-sm font-bold text-[#22b8f0] leading-tight">${formatINR(p.totalIncome)}</p>
+                  <p class="text-[11px] text-slate-400">Total income</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between gap-3 pt-2.5 border-t border-slate-100">
+            <div class="shrink-0">
+              <p class="text-[11px] text-slate-400 leading-none mb-1">Price:</p>
+              <p class="text-base sm:text-lg font-extrabold text-[#ff5a36] leading-none">${formatINR(p.price)}</p>
+            </div>
+            <button type="button" data-plan-id="${p.id}"
+              class="lease-btn flex-1 max-w-[230px] py-2.5 px-5 rounded-full bg-[#22b8f0] hover:bg-[#1aa3d9] active:scale-[0.98] text-white text-xs sm:text-sm font-bold shadow-sm transition text-center">
+              Click to lease
+            </button>
+          </div>
+        </article>
+      `).join('');
+
+      list.querySelectorAll('.lease-btn').forEach(btn => {
+        btn.addEventListener('click', () => openLeaseModal(btn.dataset.planId));
+      });
+    }
+
+    function openLeaseModal(planId) {
+      const p = PLANS.find(x => x.id === planId);
+      if (!p) return;
+      state.selectedPlan = p;
+      document.getElementById('lease-plan-summary').innerHTML = `
+        <div class="w-14 h-14 rounded-xl bg-gradient-to-br ${p.bg} flex items-center justify-center shrink-0">
+          <svg class="w-8 h-8 text-white" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M32 10v44" />
+            <path d="M22 54l10-32 10 32" />
+            <circle cx="32" cy="10" r="2.5" fill="currentColor" />
+          </svg>
+        </div>
+        <div class="min-w-0 flex-1">
+          <h4 class="text-sm font-black text-slate-900 uppercase truncate">${escapeHTML(p.title)}</h4>
+          <p class="text-[11px] text-slate-500">Cycle: <span class="font-bold text-[#22b8f0]">${escapeHTML(p.cycle)}</span> &bull; Per min: <span class="font-bold text-[#22b8f0]">${formatINR(p.perMinIncome)}/min</span></p>
+          <p class="text-[11px] text-slate-500">Total income: <span class="font-bold text-[#22b8f0]">${formatINR(p.totalIncome)}</span></p>
+          <p class="text-xs font-extrabold text-[#ff5a36] mt-0.5">${formatINR(p.price)}</p>
+        </div>
+      `;
+      document.getElementById('lease-available-balance').textContent = formatINR(state.wallet.balance);
+      const insufficient = state.wallet.balance < p.price;
+      document.getElementById('lease-insufficient-msg').classList.toggle('hidden', !insufficient);
+      document.getElementById('lease-deposit-btn').classList.toggle('hidden', !insufficient);
+      document.getElementById('lease-confirm-btn').classList.toggle('hidden', insufficient);
+      document.getElementById('lease-modal').classList.remove('hidden');
+    }
+
+    function closeLeaseModal() {
+      state.selectedPlan = null;
+      document.getElementById('lease-modal').classList.add('hidden');
+    }
+
+    function openWalletModal() {
+      updateBalanceUI();
+      const deposited = state.transactions
+        .filter(t => t.type === 'deposit' && (t.status || 'approved') === 'approved')
+        .reduce((s, t) => s + t.amount, 0);
+      const withdrawn = state.transactions
+        .filter(t => t.type === 'withdraw')
+        .reduce((s, t) => s + t.amount, 0);
+      document.getElementById('modal-total-deposited').textContent = formatINR(deposited);
+      document.getElementById('modal-total-withdrawn').textContent = formatINR(withdrawn);
+
+      const listEl = document.getElementById('transaction-list');
+      if (state.transactions.length === 0) {
+        listEl.innerHTML = `<div class="text-center py-6 text-xs text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">No transactions yet.</div>`;
+      } else {
+        listEl.innerHTML = state.transactions.map(t => {
+          const isCredit = t.type === 'deposit';
+          const status = t.status || 'approved';
+          const statusBadge = isCredit
+            ? status === 'pending'
+              ? '<span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-amber-100 text-amber-800">Pending</span>'
+              : status === 'rejected'
+                ? '<span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-rose-100 text-rose-700">Rejected</span>'
+                : '<span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-emerald-100 text-emerald-700">Approved</span>'
+            : '';
+          const badgeCls = isCredit ? 'bg-emerald-100 text-emerald-700' : t.type === 'withdraw' ? 'bg-rose-100 text-rose-700' : 'bg-sky-100 text-sky-700';
+          const amtCls = isCredit
+            ? status === 'pending'
+              ? 'text-amber-600'
+              : status === 'rejected'
+                ? 'text-slate-400 line-through'
+                : 'text-emerald-700'
+            : 'text-rose-600';
+          const label = t.type === 'deposit' ? 'Deposit' : t.type === 'withdraw' ? 'Bank Withdrawal' : 'Plan Lease';
+          return `
+            <div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${badgeCls}">${label}</span>
+                  ${statusBadge}
+                </div>
+                <p class="text-xs text-slate-700 truncate mt-0.5">${escapeHTML(t.note)}</p>
+                <p class="text-[10px] text-slate-400 mt-0.5">${escapeHTML(t.timestamp)}</p>
+              </div>
+              <p class="text-sm font-extrabold ${amtCls} shrink-0">${isCredit ? '+' : '-'}${formatINR(t.amount)}</p>
+            </div>
+          `;
+        }).join('');
+      }
+      document.getElementById('wallet-modal').classList.remove('hidden');
+    }
+
+    function closeWalletModal() {
+      document.getElementById('wallet-modal').classList.add('hidden');
+    }
+
+    function openDepositView() {
+      document.getElementById('dep-step-1').classList.remove('hidden');
+      document.getElementById('dep-step-2').classList.add('hidden');
+      document.getElementById('deposit-view').classList.remove('hidden');
+      document.body.classList.add('overflow-hidden');
+      validateDepositForm();
+    }
+
+    function closeDepositView() {
+      document.getElementById('deposit-view').classList.add('hidden');
+      document.body.classList.remove('overflow-hidden');
+    }
+
+    function validateDepositForm() {
+      const amt = parseFloat(document.getElementById('dep-amount').value);
+      const nextBtn = document.getElementById('dep-next-btn');
+      const ok = !isNaN(amt) && amt >= GIMTUB_CONFIG.minDeposit && amt <= GIMTUB_CONFIG.maxDeposit;
+
+      document.querySelectorAll('#dep-preset-grid .dep-preset-btn').forEach(btn => {
+        const val = parseFloat(btn.dataset.amount);
+        if (!isNaN(amt) && amt === val) {
+          btn.className = 'dep-preset-btn py-2.5 rounded-lg border border-[#3c0949] bg-[#3c0949] text-white text-xs font-bold shadow-sm active:scale-95 transition';
+        } else {
+          btn.className = 'dep-preset-btn py-2.5 rounded-lg border border-[#3c0949]/60 text-[#3c0949] text-xs font-bold hover:bg-purple-50 active:scale-95 transition';
+        }
+      });
+
+      if (ok) {
+        nextBtn.disabled = false;
+        nextBtn.className = 'w-full py-3 rounded-xl bg-[#3c0949] hover:bg-purple-900 text-white font-semibold text-sm cursor-pointer shadow-sm transition';
+      } else {
+        nextBtn.disabled = true;
+        nextBtn.className = 'w-full py-3 rounded-xl bg-[#d8b4fe] text-white font-semibold text-sm cursor-not-allowed transition';
+      }
+    }
+
+    function openWithdrawView() {
+      document.getElementById('withdraw-view').classList.remove('hidden');
+      document.body.classList.add('overflow-hidden');
+      updateBalanceUI();
+      renderWithdrawAccounts();
+    }
+
+    function closeWithdrawView() {
+      document.getElementById('withdraw-view').classList.add('hidden');
+      document.body.classList.remove('overflow-hidden');
+    }
+
+    function renderWithdrawAccounts() {
+      const container = document.getElementById('wd-accounts-container');
+      if (state.accounts.length === 0) {
+        container.innerHTML = '';
+        return;
+      }
+      if (!state.accounts.some(a => a.id === state.selectedAccountId)) {
+        state.selectedAccountId = state.accounts[0].id;
+      }
+      container.innerHTML = state.accounts.map(acc => {
+        const selected = acc.id === state.selectedAccountId;
+        const ring = selected ? 'ring-2 ring-[#3c0949] ring-offset-1' : 'opacity-85';
+        return `
+          <div data-acc-id="${acc.id}" class="wd-acc-card relative w-64 sm:w-72 min-h-[145px] shrink-0 rounded-2xl bg-gradient-to-br from-sky-400 to-blue-500 text-slate-900 p-4 overflow-hidden cursor-pointer shadow-sm transition ${ring}">
+            <div class="absolute -bottom-10 -left-10 w-36 h-36 rounded-full bg-white/35 pointer-events-none"></div>
+            <button type="button" data-del-id="${acc.id}" title="Delete Account"
+              class="wd-del-btn absolute top-3 right-3 w-8 h-8 rounded-full bg-white text-slate-700 hover:text-rose-600 flex items-center justify-center shadow-sm transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+              </svg>
+            </button>
+            <div class="relative z-10 flex flex-col justify-between h-full">
+              <p class="text-sm font-extrabold pr-9 whitespace-nowrap">${escapeHTML(acc.ifsc)}</p>
+              <p class="text-xs sm:text-sm font-bold tracking-wide my-3 whitespace-nowrap">${escapeHTML(acc.number)}</p>
+              <p class="text-sm font-extrabold uppercase text-right truncate">${escapeHTML(acc.name)}</p>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      container.querySelectorAll('.wd-acc-card').forEach(card => {
+        card.addEventListener('click', () => {
+          state.selectedAccountId = card.dataset.accId;
+          renderWithdrawAccounts();
+        });
+      });
+      container.querySelectorAll('.wd-del-btn').forEach(btn => {
+        btn.addEventListener('click', e => {
+          e.stopPropagation();
+          state.accounts = state.accounts.filter(a => a.id !== btn.dataset.delId);
+          saveUserAccounts();
+          renderWithdrawAccounts();
+          showToast('Bank account removed', 'info');
+        });
+      });
+    }
+
+    function openAddAccountModal() {
+      document.getElementById('add-account-form').reset();
+      document.getElementById('add-account-modal').classList.remove('hidden');
+    }
+
+    function closeAddAccountModal() {
+      document.getElementById('add-account-modal').classList.add('hidden');
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('footer-year').textContent = new Date().getFullYear();
+
+      const savedSession = loadJSON(KEYS.SESSION, null);
+      if (savedSession && savedSession.userId) {
+        state.currentUser = savedSession;
+        loadUserData(savedSession.userId);
+      }
+      renderView();
+
+      document.getElementById('tab-login').addEventListener('click', () => switchAuthTab('login'));
+      document.getElementById('tab-signup').addEventListener('click', () => switchAuthTab('signup'));
+      document.getElementById('goto-signup-link').addEventListener('click', () => switchAuthTab('signup'));
+      document.getElementById('goto-login-link').addEventListener('click', () => switchAuthTab('login'));
+
+      document.getElementById('login-form').addEventListener('submit', e => {
+        e.preventDefault();
+        const userId = document.getElementById('login-userid').value.trim();
+        const password = document.getElementById('login-password').value;
+        if (!userId || !password) return showAuthError('Please enter both User ID and Password.');
+        const users = loadJSON(KEYS.USERS, []);
+        const found = users.find(u => u.userId.toLowerCase() === userId.toLowerCase() && u.password === password);
+        if (!found) return showAuthError('Invalid User ID or Password. Please Sign Up if you are new.');
+        state.currentUser = { userId: found.userId, fullName: found.fullName || found.userId };
+        saveJSON(KEYS.SESSION, state.currentUser);
+        loadUserData(state.currentUser.userId);
+        e.target.reset();
+        renderView();
+        showToast(`Welcome back, ${state.currentUser.fullName}!`);
+      });
+
+      document.getElementById('signup-form').addEventListener('submit', e => {
+        e.preventDefault();
+        const fullName = document.getElementById('signup-fullname').value.trim();
+        const userId = document.getElementById('signup-userid').value.trim();
+        const password = document.getElementById('signup-password').value;
+        const confirm = document.getElementById('signup-confirm').value;
+        if (!fullName) return showAuthError('Please enter your full name.');
+        if (!userId || userId.length < 3) return showAuthError('User ID must be at least 3 characters.');
+        if (password.length < 6) return showAuthError('Password must be at least 6 characters.');
+        if (password !== confirm) return showAuthError('Passwords do not match.');
+        const users = loadJSON(KEYS.USERS, []);
+        if (users.some(u => u.userId.toLowerCase() === userId.toLowerCase())) {
+          return showAuthError('That User ID is already registered.');
+        }
+        users.push({ userId, password, fullName });
+        saveJSON(KEYS.USERS, users);
+        state.currentUser = { userId, fullName };
+        saveJSON(KEYS.SESSION, state.currentUser);
+        loadUserData(userId);
+        e.target.reset();
+        renderView();
+        showToast('Account created! Welcome to gimtub.');
+      });
+
+      document.getElementById('brand-home-btn').addEventListener('click', () => {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+
+      document.getElementById('search-input').addEventListener('input', e => {
+        state.searchQuery = e.target.value;
+        renderPlans();
+      });
+      document.getElementById('clear-search-btn').addEventListener('click', () => {
+        state.searchQuery = '';
+        document.getElementById('search-input').value = '';
+        renderPlans();
+      });
+
+      document.getElementById('open-wallet-btn').addEventListener('click', openWalletModal);
+      document.getElementById('close-wallet-btn').addEventListener('click', closeWalletModal);
+      document.getElementById('wallet-goto-deposit-btn').addEventListener('click', () => {
+        closeWalletModal();
+        openDepositView();
+      });
+      document.getElementById('wallet-goto-withdraw-btn').addEventListener('click', () => {
+        closeWalletModal();
+        openWithdrawView();
+      });
+      document.getElementById('logout-btn').addEventListener('click', () => {
+        closeWalletModal();
+        stopCycleTicker();
+        state.currentUser = null;
+        localStorage.removeItem(KEYS.SESSION);
+        renderView();
+        showToast('Logged out successfully', 'info');
+      });
+
+      document.getElementById('close-lease-btn').addEventListener('click', closeLeaseModal);
+      document.getElementById('cancel-lease-btn').addEventListener('click', closeLeaseModal);
+      document.getElementById('lease-deposit-btn').addEventListener('click', () => {
+        closeLeaseModal();
+        openDepositView();
+      });
+      document.getElementById('lease-confirm-btn').addEventListener('click', () => {
+        const p = state.selectedPlan;
+        if (!p) return;
+        if (state.wallet.balance < p.price) return showToast('Insufficient wallet balance.', 'error');
+        state.wallet.balance = Math.max(0, Number((state.wallet.balance - p.price).toFixed(2)));
+        saveUserWallet();
+        const now = Date.now();
+        state.cycles.unshift({
+          id: 'cyc_' + now,
+          planId: p.id,
+          title: p.title,
+          price: p.price,
+          totalIncome: p.totalIncome,
+          startTime: now,
+          endTime: now + CYCLE_DURATION_MS,
+          claimed: false,
+        });
+        saveUserCycles();
+        addTransaction('lease', p.price, `Leased ${p.title} (${CYCLE_MINUTES} min cycle started)`);
+        updateBalanceUI();
+        renderActiveCycles();
+        startCycleTicker();
+        closeLeaseModal();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        showToast(`${p.title} leased! ${CYCLE_MINUTES} min cycle started.`);
+      });
+
+      document.getElementById('open-deposit-btn').addEventListener('click', openDepositView);
+      document.getElementById('close-deposit-btn').addEventListener('click', closeDepositView);
+      document.getElementById('dep-amount').addEventListener('input', validateDepositForm);
+      document.getElementById('dep-clear-btn').addEventListener('click', () => {
+        document.getElementById('dep-amount').value = '';
+        validateDepositForm();
+      });
+      document.querySelectorAll('#dep-preset-grid .dep-preset-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.getElementById('dep-amount').value = btn.dataset.amount;
+          validateDepositForm();
+        });
+      });
+      document.getElementById('dep-next-btn').addEventListener('click', () => {
+        const amt = parseFloat(document.getElementById('dep-amount').value);
+        if (isNaN(amt) || amt < GIMTUB_CONFIG.minDeposit || amt > GIMTUB_CONFIG.maxDeposit) return;
+        state.pendingDepositAmount = amt;
+        document.getElementById('dep-confirm-amount').textContent = formatINR(amt);
+        document.getElementById('merchant-upi-text').textContent = GIMTUB_CONFIG.merchantUpiId;
+
+        const upiUrl = `upi://pay?pa=${encodeURIComponent(GIMTUB_CONFIG.merchantUpiId)}&am=${amt.toFixed(2)}&cu=INR`;
+        document.getElementById('pay-upi-app-link').setAttribute('href', upiUrl);
+
+        const qrContainer = document.getElementById('upi-qr-container');
+        const qrFallback = document.getElementById('upi-qr-fallback');
+        qrContainer.innerHTML = '';
+        qrContainer.classList.remove('hidden');
+        qrFallback.classList.add('hidden');
+        try {
+          if (typeof QRCode === 'function') {
+            new QRCode(qrContainer, {
+              text: upiUrl,
+              width: 180,
+              height: 180,
+              colorDark: '#0f172a',
+              colorLight: '#ffffff',
+              correctLevel: QRCode.CorrectLevel.H,
+            });
+          } else {
+            throw new Error('QRCode library unavailable');
+          }
+        } catch (err) {
+          qrContainer.classList.add('hidden');
+          qrFallback.classList.remove('hidden');
+        }
+
+        document.getElementById('dep-utr-input').value = '';
+        document.getElementById('dep-step-1').classList.add('hidden');
+        document.getElementById('dep-step-2').classList.remove('hidden');
+      });
+      document.getElementById('dep-back-step1-btn').addEventListener('click', () => {
+        document.getElementById('dep-step-2').classList.add('hidden');
+        document.getElementById('dep-step-1').classList.remove('hidden');
+      });
+      document.getElementById('copy-upi-btn').addEventListener('click', () => {
+        const upi = GIMTUB_CONFIG.merchantUpiId;
+        const temp = document.createElement('input');
+        temp.value = upi;
+        document.body.appendChild(temp);
+        temp.select();
+        try {
+          document.execCommand('copy');
+          showToast('UPI ID copied: ' + upi, 'info');
+        } catch (err) {
+          showToast('Copy failed. Please copy manually.', 'error');
+        }
+        temp.remove();
+      });
+      document.getElementById('dep-utr-input').addEventListener('input', e => {
+        e.target.value = e.target.value.replace(/\D/g, '').slice(0, 12);
+      });
+      document.getElementById('dep-confirm-form').addEventListener('submit', e => {
+        e.preventDefault();
+        const utr = document.getElementById('dep-utr-input').value.replace(/\D/g, '');
+        const amt = state.pendingDepositAmount;
+        if (!/^\d{12}$/.test(utr)) {
+          return showToast('Please enter an exact 12-digit numeric UTR.', 'error');
+        }
+        if (amt < GIMTUB_CONFIG.minDeposit || amt > GIMTUB_CONFIG.maxDeposit) return;
+
+        const reqs = loadDepositRequests();
+        if (reqs.some(r => r.utr === utr)) {
+          return showToast('This UTR has already been submitted', 'error');
+        }
+
+        const reqId = 'dep_' + Date.now();
+        reqs.unshift({
+          id: reqId,
+          userId: state.currentUser.userId,
+          amount: amt,
+          utr,
+          status: 'pending',
+          timestamp: new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' }),
+        });
+        saveDepositRequests(reqs);
+
+        addTransaction('deposit', amt, `UPI Ref: ${utr}`, 'pending', reqId);
+        document.getElementById('dep-amount').value = '';
+        document.getElementById('dep-utr-input').value = '';
+        state.pendingDepositAmount = 0;
+        validateDepositForm();
+        updateBalanceUI();
+        closeDepositView();
+        showToast('Deposit submitted! Waiting for payment verification.', 'info');
+      });
+
+      document.getElementById('open-withdraw-btn').addEventListener('click', openWithdrawView);
+      document.getElementById('close-withdraw-btn').addEventListener('click', closeWithdrawView);
+      document.getElementById('open-add-acc-btn').addEventListener('click', openAddAccountModal);
+      document.getElementById('close-add-acc-btn').addEventListener('click', closeAddAccountModal);
+      document.getElementById('cancel-add-acc-btn').addEventListener('click', closeAddAccountModal);
+      document.getElementById('add-account-form').addEventListener('submit', e => {
+        e.preventDefault();
+        const ifsc = document.getElementById('add-acc-ifsc').value.trim().toUpperCase();
+        const number = document.getElementById('add-acc-num').value.trim();
+        const name = document.getElementById('add-acc-name').value.trim().toUpperCase();
+        if (!ifsc || !number || !name) return;
+        const acc = { id: 'acc_' + Date.now(), ifsc, number, name };
+        state.accounts.push(acc);
+        state.selectedAccountId = acc.id;
+        saveUserAccounts();
+        closeAddAccountModal();
+        renderWithdrawAccounts();
+        showToast('Bank account saved!');
+      });
+      document.getElementById('wd-submit-btn').addEventListener('click', () => {
+        const amt = parseFloat(document.getElementById('wd-amount').value);
+        const notes = document.getElementById('wd-notes').value.trim();
+        if (state.accounts.length === 0 || !state.selectedAccountId) {
+          return showToast('Please add and select a bank account first.', 'error');
+        }
+        if (isNaN(amt) || amt <= 0) {
+          return showToast('Please enter a valid withdrawal amount.', 'error');
+        }
+        if (state.wallet.dailyCount >= GIMTUB_CONFIG.maxDailyWithdrawals) {
+          return showToast(`Daily limit of ${GIMTUB_CONFIG.maxDailyWithdrawals} withdrawals reached.`, 'error');
+        }
+        if (amt > state.wallet.balance) {
+          return showToast('Insufficient Cashable Amount.', 'error');
+        }
+        const acc = state.accounts.find(a => a.id === state.selectedAccountId);
+        state.wallet.balance = Math.max(0, Number((state.wallet.balance - amt).toFixed(2)));
+        state.wallet.dailyCount += 1;
+        saveUserWallet();
+        addTransaction('withdraw', amt, `${acc ? acc.ifsc + ' • ' + acc.name : 'Bank'}${notes ? ' (' + notes + ')' : ''}`);
+        document.getElementById('wd-amount').value = '';
+        document.getElementById('wd-notes').value = '';
+        updateBalanceUI();
+        showToast(`Withdrawal of ${formatINR(amt)} submitted!`);
+      });
+
+      document.addEventListener('keydown', e => {
+        if (e.key === 'Escape') {
+          closeAddAccountModal();
+          closeLeaseModal();
+          closeWalletModal();
+          closeDepositView();
+          closeWithdrawView();
+        }
+      });
+
+      const tgSupportBtn = document.getElementById('tg-support-btn');
+      if (tgSupportBtn) {
+        tgSupportBtn.addEventListener('click', () => {
+          const url = 'https://t.' + 'me/Gimtub0';
+          window.open(url, '_blank', 'noopener,noreferrer');
+        });
+      }
+    });
+  </script>
+
+  <!-- Floating Telegram Customer Support Button -->
+  <div class="fixed bottom-5 right-5 z-40 flex items-center gap-2 group">
+    <span class="hidden sm:inline-flex opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity duration-200 px-3 py-1.5 rounded-full bg-slate-900/90 text-white text-xs font-semibold shadow-md whitespace-nowrap">
+      Support (@Gimtub0)
+    </span>
+    <button type="button" id="tg-support-btn" aria-label="Telegram Customer Support @Gimtub0"
+      class="w-14 h-14 rounded-full bg-gradient-to-tr from-[#2AABEE] to-[#229ED9] text-white shadow-lg flex items-center justify-center hover:scale-105 active:scale-95 transition-transform">
+      <svg class="w-7 h-7 -ml-0.5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z" />
+      </svg>
+    </button>
+  </div>
+</body>
+</html>
