@@ -884,11 +884,14 @@
           (req.id && t.requestId === req.id) ||
           (req.utr && typeof t.note === 'string' && t.note.includes(req.utr))
         );
-        if (index >= 0) list[index].status = status;
-        else list.unshift({
+        if (index >= 0) {
+          list[index].status = status;
+          if (type === 'withdraw') list[index].refundIssued = req.refundIssued === true;
+        } else list.unshift({
           id: 'tx_' + Date.now(), type, amount: Number(req.amount) || 0,
           note: type === 'deposit' ? `UPI Ref: ${req.utr || ''}` : 'Withdrawal request',
           status, requestId: req.id,
+          ...(type === 'withdraw' ? { refundIssued: req.refundIssued === true } : {}),
           timestamp: req.timestamp || new Date().toLocaleString('en-IN'),
         });
         return list.slice(0, 50);
@@ -957,15 +960,33 @@
             const accountSnap = await transaction.get(accountRef);
             const accountData = accountSnap.exists() ? accountSnap.data() : {};
             const wallet = { balance: 0, dailyCount: 0, lastDate: new Date().toISOString().slice(0, 10), ...(accountData.wallet || {}) };
-            if (newStatus === 'rejected') {
-              wallet.balance = roundMoney(wallet.balance + (Number(current.amount) || 0));
+            const amount = roundMoney(current.amount);
+            const debitAlreadyApplied = current.debitApplied === true;
+
+            // New requests are debited atomically when submitted by the user.
+            // Older requests created before that change are settled here safely:
+            // paid = debit now; rejected = no refund because no cloud debit existed.
+            if (newStatus === 'paid' && !debitAlreadyApplied) {
+              if (wallet.balance < amount) {
+                throw new Error('This older request was not debited from the cloud wallet and the current balance is insufficient to settle it. Review the wallet before marking it paid.');
+              }
+              wallet.balance = roundMoney(wallet.balance - amount);
+            }
+            if (newStatus === 'rejected' && debitAlreadyApplied) {
+              wallet.balance = roundMoney(wallet.balance + amount);
               if (wallet.lastDate === new Date().toISOString().slice(0, 10)) {
                 wallet.dailyCount = Math.max(0, (Number(wallet.dailyCount) || 0) - 1);
               }
             }
-            const transactions = updateUserTransaction(accountData.transactions, { ...current, id: req.id }, newStatus, 'withdraw');
+            const refundIssued = newStatus === 'rejected' && debitAlreadyApplied;
+            const transactions = updateUserTransaction(accountData.transactions, { ...current, id: req.id, refundIssued }, newStatus, 'withdraw');
             transaction.set(accountRef, { authUid: userDocId(req.userId), wallet, transactions, updatedAt: Date.now() }, { merge: true });
-            transaction.update(requestRef, { status: newStatus, reviewedAt: Date.now() });
+            transaction.update(requestRef, {
+              status: newStatus,
+              reviewedAt: Date.now(),
+              debitApplied: debitAlreadyApplied || newStatus === 'paid',
+              refundIssued,
+            });
           });
         },
       };
