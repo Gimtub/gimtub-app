@@ -61,7 +61,7 @@
           <span class="text-indigo-700">gim</span><span class="text-amber-500">tub.</span>
         </span>
       </div>
-      <p class="text-sm text-slate-500 max-w-xs mx-auto">Online Marketplace. Direct secure access with User ID &amp; Password.</p>
+      <p class="text-sm text-slate-500 max-w-xs mx-auto">Online Marketplace. Secure access with Firebase Email &amp; Password.</p>
     </div>
 
     <!-- Auth Card -->
@@ -82,7 +82,7 @@
           <svg class="w-4 h-4 shrink-0 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
           </svg>
-          <span>No OTP required &bull; Direct Login with User ID &amp; Password</span>
+          <span>Firebase Authentication &bull; Email &amp; Password</span>
         </div>
 
         <!-- Inline Error Message -->
@@ -91,8 +91,8 @@
         <!-- Login Form -->
         <form id="login-form" class="space-y-4" novalidate>
           <div>
-            <label for="login-userid" class="block text-sm font-medium text-slate-700 mb-1.5">User ID</label>
-            <input id="login-userid" type="text" required autocomplete="username" placeholder="Enter your User ID"
+            <label for="login-userid" class="block text-sm font-medium text-slate-700 mb-1.5">Email Address</label>
+            <input id="login-userid" type="email" required autocomplete="username" placeholder="Enter your email address"
               class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition" />
           </div>
           <div>
@@ -118,8 +118,8 @@
               class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition" />
           </div>
           <div>
-            <label for="signup-userid" class="block text-sm font-medium text-slate-700 mb-1.5">Create User ID</label>
-            <input id="signup-userid" type="text" required autocomplete="username" placeholder="Choose a unique User ID"
+            <label for="signup-userid" class="block text-sm font-medium text-slate-700 mb-1.5">Email Address</label>
+            <input id="signup-userid" type="email" required autocomplete="email" placeholder="Enter your email address"
               class="w-full px-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition" />
           </div>
           <div>
@@ -1304,13 +1304,19 @@
     document.addEventListener('DOMContentLoaded', () => {
       document.getElementById('footer-year').textContent = new Date().getFullYear();
 
-      const savedSession = loadJSON(KEYS.SESSION, null);
-      if (savedSession && savedSession.userId) {
-        state.currentUser = savedSession;
-        loadUserData(savedSession.userId);
-      }
+      state.currentUser = null;
+      localStorage.removeItem(KEYS.SESSION);
       renderView();
-      if (state.currentUser) connectCloudUser(state.currentUser.userId);
+      window.addEventListener('gimtub:auth-state', async event => {
+        const detail = event.detail || {};
+        if (!detail.signedIn) return;
+        if (state.currentUser && state.currentUser.userId === detail.uid) return;
+        state.currentUser = { userId: detail.uid, email: detail.email, fullName: detail.fullName };
+        saveJSON(KEYS.SESSION, state.currentUser);
+        loadUserData(detail.uid);
+        await connectCloudUser(detail.uid);
+        renderView();
+      });
       window.addEventListener('gimtub:cloud-ready', () => {
         if (state.currentUser) connectCloudUser(state.currentUser.userId);
       });
@@ -1320,46 +1326,51 @@
       document.getElementById('goto-signup-link').addEventListener('click', () => switchAuthTab('signup'));
       document.getElementById('goto-login-link').addEventListener('click', () => switchAuthTab('login'));
 
-      document.getElementById('login-form').addEventListener('submit', e => {
+      document.getElementById('login-form').addEventListener('submit', async e => {
         e.preventDefault();
-        const userId = document.getElementById('login-userid').value.trim();
+        const email = document.getElementById('login-userid').value.trim().toLowerCase();
         const password = document.getElementById('login-password').value;
-        if (!userId || !password) return showAuthError('Please enter both User ID and Password.');
-        const users = loadJSON(KEYS.USERS, []);
-        const found = users.find(u => u.userId.toLowerCase() === userId.toLowerCase() && u.password === password);
-        if (!found) return showAuthError('Invalid User ID or Password. Please Sign Up if you are new.');
-        state.currentUser = { userId: found.userId, fullName: found.fullName || found.userId };
-        saveJSON(KEYS.SESSION, state.currentUser);
-        loadUserData(state.currentUser.userId);
-        connectCloudUser(state.currentUser.userId);
-        e.target.reset();
-        renderView();
-        showToast(`Welcome back, ${state.currentUser.fullName}!`);
+        if (!email || !password) return showAuthError('Please enter your email and password.');
+        const authBridge = window.gimtubAuth;
+        if (!authBridge || !authBridge.ready) return showAuthError('Firebase Authentication is not ready. Refresh and try again.');
+        try {
+          const result = await authBridge.signIn(email, password);
+          state.currentUser = { userId: result.uid, email: result.email, fullName: result.fullName || result.email };
+          saveJSON(KEYS.SESSION, state.currentUser);
+          loadUserData(result.uid);
+          await connectCloudUser(result.uid);
+          e.target.reset();
+          renderView();
+          showToast(`Welcome back, ${state.currentUser.fullName}!`);
+        } catch (err) {
+          showAuthError(authBridge.messageForError(err));
+        }
       });
 
-      document.getElementById('signup-form').addEventListener('submit', e => {
+      document.getElementById('signup-form').addEventListener('submit', async e => {
         e.preventDefault();
         const fullName = document.getElementById('signup-fullname').value.trim();
-        const userId = document.getElementById('signup-userid').value.trim();
+        const email = document.getElementById('signup-userid').value.trim().toLowerCase();
         const password = document.getElementById('signup-password').value;
         const confirm = document.getElementById('signup-confirm').value;
         if (!fullName) return showAuthError('Please enter your full name.');
-        if (!userId || userId.length < 3) return showAuthError('User ID must be at least 3 characters.');
+        if (!email) return showAuthError('Please enter a valid email address.');
         if (password.length < 6) return showAuthError('Password must be at least 6 characters.');
         if (password !== confirm) return showAuthError('Passwords do not match.');
-        const users = loadJSON(KEYS.USERS, []);
-        if (users.some(u => u.userId.toLowerCase() === userId.toLowerCase())) {
-          return showAuthError('That User ID is already registered.');
+        const authBridge = window.gimtubAuth;
+        if (!authBridge || !authBridge.ready) return showAuthError('Firebase Authentication is not ready. Refresh and try again.');
+        try {
+          const result = await authBridge.signUp(email, password, fullName);
+          state.currentUser = { userId: result.uid, email: result.email, fullName };
+          saveJSON(KEYS.SESSION, state.currentUser);
+          loadUserData(result.uid);
+          await connectCloudUser(result.uid);
+          e.target.reset();
+          renderView();
+          showToast('Firebase account created! Welcome to gimtub.');
+        } catch (err) {
+          showAuthError(authBridge.messageForError(err));
         }
-        users.push({ userId, password, fullName });
-        saveJSON(KEYS.USERS, users);
-        state.currentUser = { userId, fullName };
-        saveJSON(KEYS.SESSION, state.currentUser);
-        loadUserData(userId);
-        connectCloudUser(userId);
-        e.target.reset();
-        renderView();
-        showToast('Account created! Welcome to gimtub.');
       });
 
       document.getElementById('brand-home-btn').addEventListener('click', () => {
@@ -1386,13 +1397,14 @@
         closeWalletModal();
         openWithdrawView();
       });
-      document.getElementById('logout-btn').addEventListener('click', () => {
+      document.getElementById('logout-btn').addEventListener('click', async () => {
         closeWalletModal();
         stopCycleTicker();
         if (typeof cloudState.userUnsub === 'function') cloudState.userUnsub();
         cloudState.userUnsub = null;
         state.currentUser = null;
         localStorage.removeItem(KEYS.SESSION);
+        if (window.gimtubAuth && window.gimtubAuth.ready) await window.gimtubAuth.signOut();
         renderView();
         showToast('Logged out successfully', 'info');
       });
@@ -1638,48 +1650,71 @@
   <!-- Firebase SDK + Firestore bridge for app/admin shared data -->
   <script type="module">
     import { initializeApp, getApps, getApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
-    import { getAnalytics, isSupported } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-analytics.js';
-    import {
-      getFirestore, doc, getDoc, setDoc, onSnapshot, collection
-    } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+    import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, updateProfile, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+    import { getFirestore, doc, getDoc, setDoc, onSnapshot } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
 
     try {
-      const firebaseConfig = window.GIMTUB_CONFIG && window.GIMTUB_CONFIG.firebaseConfig;
-      if (!firebaseConfig || !firebaseConfig.apiKey || !firebaseConfig.projectId) {
-        throw new Error('Firebase configuration is missing.');
-      }
+      const firebaseConfig = window.GIMTUB_CONFIG?.firebaseConfig;
+      if (!firebaseConfig?.apiKey || !firebaseConfig?.projectId) throw new Error('Firebase configuration is missing.');
       const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
+      const auth = getAuth(app);
       const db = getFirestore(app);
       window.gimtubFirebaseApp = app;
+      const profileFor = async user => {
+        const ref = doc(db, 'users', user.uid);
+        const snap = await getDoc(ref);
+        if (!snap.exists()) {
+          await setDoc(ref, { authUid: user.uid, email: user.email || '', fullName: user.displayName || (user.email || '').split('@')[0], wallet: { balance: 0, dailyCount: 0, lastDate: new Date().toISOString().slice(0,10) }, accounts: [], transactions: [], cycles: [], createdAt: Date.now(), updatedAt: Date.now() });
+          return { fullName: user.displayName || user.email };
+        }
+        return snap.data();
+      };
+      window.gimtubAuth = {
+        ready: true,
+        async signUp(email, password, fullName) {
+          const credential = await createUserWithEmailAndPassword(auth, email, password);
+          await updateProfile(credential.user, { displayName: fullName });
+          await setDoc(doc(db, 'users', credential.user.uid), { authUid: credential.user.uid, email, fullName, wallet: { balance: 0, dailyCount: 0, lastDate: new Date().toISOString().slice(0,10) }, accounts: [], transactions: [], cycles: [], createdAt: Date.now(), updatedAt: Date.now() });
+          return { uid: credential.user.uid, email, fullName };
+        },
+        async signIn(email, password) {
+          const credential = await signInWithEmailAndPassword(auth, email, password);
+          const profile = await profileFor(credential.user);
+          return { uid: credential.user.uid, email: credential.user.email, fullName: profile.fullName || credential.user.displayName || credential.user.email };
+        },
+        signOut: () => signOut(auth),
+        messageForError(err) {
+          const messages = { 'auth/invalid-credential': 'Incorrect email or password.', 'auth/user-not-found': 'Account not found. Please sign up.', 'auth/email-already-in-use': 'This email is already registered.', 'auth/weak-password': 'Password must be at least 6 characters.', 'auth/invalid-email': 'Please enter a valid email address.', 'auth/too-many-requests': 'Too many attempts. Try again later.' };
+          return messages[err?.code] || err?.message || 'Authentication failed.';
+        }
+      };
       window.gimtubCloud = {
         ready: true,
-        async getUserDoc(userId) {
-          const snap = await getDoc(doc(db, 'users', String(userId).trim().toLowerCase()));
-          return snap.exists() ? snap.data() : null;
+        async getUserDoc(uid) { const snap = await getDoc(doc(db, 'users', uid)); return snap.exists() ? snap.data() : null; },
+        async setUserDoc(uid, data) {
+          // Browser clients may update profile-only fields; wallet changes are admin/server controlled.
+          await setDoc(doc(db, 'users', uid), { authUid: auth.currentUser?.uid, fullName: data.fullName || '', accounts: Array.isArray(data.accounts) ? data.accounts : [], updatedAt: Date.now() }, { merge: true });
         },
-        async setUserDoc(userId, data) {
-          await setDoc(doc(db, 'users', String(userId).trim().toLowerCase()), data, { merge: true });
-        },
-        subscribeUserDoc(userId, callback) {
-          return onSnapshot(doc(db, 'users', String(userId).trim().toLowerCase()), snap => {
-            if (snap.exists()) callback(snap.data());
-          }, err => console.error('User document listener failed:', err));
-        },
-        async saveDepositRequest(reqObj) {
-          await setDoc(doc(db, 'deposit_requests', reqObj.id), reqObj, { merge: true });
-        },
-        async saveWithdrawRequest(reqObj) {
-          await setDoc(doc(db, 'withdraw_requests', reqObj.id), reqObj, { merge: true });
-        },
+        subscribeUserDoc(uid, callback) { return onSnapshot(doc(db, 'users', uid), snap => { if (snap.exists()) callback(snap.data()); }, err => console.error('User document listener failed:', err)); },
+        async saveDepositRequest(req) { await setDoc(doc(db, 'deposit_requests', req.id), { ...req, ownerUid: auth.currentUser?.uid, createdAt: Number(req.createdAt) || Date.now() }); },
+        async saveWithdrawRequest(req) { await setDoc(doc(db, 'withdraw_requests', req.id), { ...req, ownerUid: auth.currentUser?.uid, createdAt: Number(req.createdAt) || Date.now() }); },
       };
-      isSupported().then(supported => {
-        if (supported) window.gimtubAnalytics = getAnalytics(app);
-      }).catch(err => console.warn('Firebase Analytics unavailable:', err));
+      onAuthStateChanged(auth, async user => {
+        if (!user) {
+          window.dispatchEvent(new CustomEvent('gimtub:auth-state', { detail: { signedIn: false } }));
+          return;
+        }
+        try {
+          const profile = await profileFor(user);
+          window.dispatchEvent(new CustomEvent('gimtub:auth-state', { detail: { signedIn: true, uid: user.uid, email: user.email, fullName: profile.fullName || user.displayName || user.email } }));
+        } catch (err) { console.error('Could not load signed-in profile:', err); }
+      });
+      console.info('Gimtub Firebase Authentication and Firestore initialized.');
       window.dispatchEvent(new CustomEvent('gimtub:cloud-ready', { detail: { ready: true } }));
-      console.info('Gimtub Firebase and Firestore bridge initialized.');
     } catch (error) {
       console.error('Firebase initialization failed:', error);
-      window.gimtubCloud = { ready: false };
+      window.gimtubAuth = { ready: false, messageForError: e => e?.message || 'Firebase initialization failed.' };
+      window.gimtubCloud = { ready: false, error: error.message };
       window.dispatchEvent(new CustomEvent('gimtub:cloud-ready', { detail: { ready: false, error: error.message } }));
     }
   </script>
