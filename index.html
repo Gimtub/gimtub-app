@@ -697,7 +697,8 @@
     function syncUserDocToCloud() {
       const cloud = getCloud();
       if (!cloud || !cloud.ready || !state.currentUser) return Promise.resolve();
-      const uid = String(state.currentUser.userId || '').trim().toLowerCase();
+      // Firebase Auth UIDs are case-sensitive. Preserve the exact UID for Firestore paths.
+      const uid = String(state.currentUser.userId || '').trim();
       if (!uid) return Promise.resolve();
       const payload = {
         userId: uid,
@@ -754,7 +755,8 @@
       const cloud = getCloud();
       if (!cloud || !cloud.ready || !userId) return;
       if (typeof cloudState.userUnsub === 'function') cloudState.userUnsub();
-      const uid = String(userId).trim().toLowerCase();
+      // Do not lowercase Firebase Auth UIDs: users/{uid} must match Auth exactly.
+      const uid = String(userId).trim();
       try {
         const remote = await cloud.getUserDoc(uid);
         if (remote) {
@@ -763,7 +765,7 @@
           await syncUserDocToCloud();
         }
         cloudState.userUnsub = cloud.subscribeUserDoc(uid, docData => {
-          if (!state.currentUser || String(state.currentUser.userId).toLowerCase() !== uid) return;
+          if (!state.currentUser || String(state.currentUser.userId).trim() !== uid) return;
           applyCloudUserDoc(docData);
         });
         const localDeposits = loadDepositRequests().filter(r => String(r.userId || '').toLowerCase() === uid);
