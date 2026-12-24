@@ -74,7 +74,7 @@
         <svg class="w-4 h-4 shrink-0 text-[#3c0949]" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
         </svg>
-        <span>Enter 4-digit Admin PIN to unlock</span>
+        <span>Sign in with your authorized Firebase admin account</span>
       </div>
 
       <!-- Inline Error -->
@@ -82,16 +82,18 @@
 
       <form id="pin-form" class="space-y-4" novalidate>
         <div>
-          <label for="pin-input" class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5">Admin PIN</label>
-          <input id="pin-input" type="password" inputmode="numeric" maxlength="4" placeholder="••••" autocomplete="off"
+          <label for="admin-email" class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5">Admin email</label>
+          <input id="admin-email" type="email" required placeholder="admin@example.com" autocomplete="username" class="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm" />
+          <label for="pin-input" class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1.5 mt-3">Password</label>
+          <input id="pin-input" type="password" required placeholder="Firebase account password" autocomplete="current-password"
             class="w-full px-4 py-3.5 rounded-xl border border-slate-200 text-center text-2xl font-black tracking-[0.5em] focus:outline-none focus:ring-2 focus:ring-purple-500/30 focus:border-[#3c0949] transition" />
         </div>
         <button type="submit"
           class="w-full py-3 rounded-xl bg-[#3c0949] hover:bg-purple-900 active:scale-[0.99] text-white text-sm font-bold shadow-md shadow-purple-200 transition">
-          Unlock Admin Panel
+          Sign in to Admin Panel
         </button>
       </form>
-      <p class="text-[11px] text-slate-400 text-center mt-4">Default PIN: <span class="font-mono font-bold text-slate-500">1234</span> (changeable in <span class="font-mono">ADMIN_CONFIG.pin</span>)</p>
+      <p class="text-[11px] text-slate-400 text-center mt-4">Only accounts explicitly authorized in Firestore <span class="font-mono">admins/{uid}</span> can access this panel.</p>
     </div>
   </section>
 
@@ -240,7 +242,6 @@
      * Add Firebase credentials here when migrating to multi-device cloud sync.
      */
     const ADMIN_CONFIG = {
-      pin: '1234',
       keys: {
         DEPOSIT_REQUESTS: 'gimtub_deposit_requests',
         WITHDRAW_REQUESTS: 'gimtub_withdraw_requests',
@@ -781,33 +782,30 @@
 
     // ---- Boot on DOMContentLoaded ----
     document.addEventListener('DOMContentLoaded', () => {
-      if (sessionStorage.getItem(ADMIN_CONFIG.keys.SESSION_LOCK) === '1') {
-        showDashboard();
-      } else {
-        showPinScreen();
-      }
+      sessionStorage.removeItem(ADMIN_CONFIG.keys.SESSION_LOCK);
+      showPinScreen();
 
-      document.getElementById('pin-input').addEventListener('input', e => {
-        e.target.value = e.target.value.replace(/\D/g, '').slice(0, 4);
-      });
-
-      document.getElementById('pin-form').addEventListener('submit', e => {
+      document.getElementById('pin-form').addEventListener('submit', async e => {
         e.preventDefault();
-        const entered = document.getElementById('pin-input').value.trim();
+        const email = document.getElementById('admin-email').value.trim();
+        const password = document.getElementById('pin-input').value;
         const errEl = document.getElementById('pin-error');
-        if (entered === ADMIN_CONFIG.pin) {
+        try {
+          if (!window.gimtubAdminAuth?.ready) throw new Error('Firebase Authentication is not ready. Refresh and retry.');
+          await window.gimtubAdminAuth.signIn(email, password);
           errEl.classList.add('hidden');
           sessionStorage.setItem(ADMIN_CONFIG.keys.SESSION_LOCK, '1');
           showDashboard();
-          showToast('Admin Panel unlocked!');
-        } else {
-          errEl.textContent = 'Incorrect PIN. Please enter the valid 4-digit Admin PIN.';
+          showToast('Admin signed in successfully!');
+        } catch (err) {
+          errEl.textContent = err.message || 'Admin sign-in failed.';
           errEl.classList.remove('hidden');
         }
       });
 
-      document.getElementById('lock-btn').addEventListener('click', () => {
+      document.getElementById('lock-btn').addEventListener('click', async () => {
         sessionStorage.removeItem(ADMIN_CONFIG.keys.SESSION_LOCK);
+        if (window.gimtubAdminAuth?.ready) await window.gimtubAdminAuth.signOut();
         stopAdminCloudListeners();
         showPinScreen();
         showToast('Admin Panel locked.', 'info');
@@ -830,7 +828,8 @@
   <!-- Firebase Firestore bridge: shared collections with the Gimtub user app -->
   <script type="module">
     import { initializeApp, getApps, getApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
-    import { getFirestore, doc, collection, onSnapshot, runTransaction } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+    import { getFirestore, doc, collection, onSnapshot, runTransaction, getDoc } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+    import { getAuth, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 
     try {
       const firebaseConfig = window.ADMIN_CONFIG && window.ADMIN_CONFIG.firebaseConfig;
@@ -839,6 +838,8 @@
       }
       const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
       const db = getFirestore(app);
+      const auth = getAuth(app);
+      window.gimtubAdminAuth = { ready: true, async signIn(email, password) { const cred = await signInWithEmailAndPassword(auth, email, password); const role = await getDoc(doc(db, 'admins', cred.user.uid)); if (!role.exists() || role.data().role !== 'admin' || role.data().active === false) { await signOut(auth); throw new Error('This Firebase account is not authorized as an admin.'); } return cred.user; }, signOut: () => signOut(auth) };
       const userDocId = userId => String(userId || '').trim().toLowerCase();
       const roundMoney = value => Number((Number(value) || 0).toFixed(2));
 
