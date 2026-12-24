@@ -602,14 +602,17 @@
       maxDeposit: 4999,
       maxDailyWithdrawals: 4,
       firebaseConfig: {
-        apiKey: '',
-        authDomain: '',
-        projectId: '',
-        storageBucket: '',
-        messagingSenderId: '',
-        appId: '',
+        apiKey: 'AIzaSyBCydd8m2Kr-W58ruW2JrUyy5O0kSkfWoE',
+        authDomain: 'gimtub-6f2ce.firebaseapp.com',
+        projectId: 'gimtub-6f2ce',
+        storageBucket: 'gimtub-6f2ce.firebasestorage.app',
+        messagingSenderId: '462279198929',
+        appId: '1:462279198929:web:de891baa33ae0710e8ddf0',
+        measurementId: 'G-T0SXDJJJLG',
       },
     };
+    // Expose the config to the Firebase ES module loaded below.
+    window.GIMTUB_CONFIG = GIMTUB_CONFIG;
 
     const KEYS = {
       USERS: 'gimtub_users_v4',
@@ -1493,6 +1496,44 @@
         });
       }
     });
+  </script>
+
+  <!-- Firebase SDK (standalone HTML uses CDN ES modules, not npm imports) -->
+  <script type="module">
+    import { initializeApp, getApps, getApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+    import { getAnalytics, isSupported } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-analytics.js';
+
+    try {
+      const firebaseConfig = window.GIMTUB_CONFIG && window.GIMTUB_CONFIG.firebaseConfig;
+      if (!firebaseConfig || !firebaseConfig.apiKey || !firebaseConfig.projectId) {
+        throw new Error('Firebase configuration is missing.');
+      }
+
+      const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
+      window.gimtubFirebaseApp = app;
+
+      // Analytics is not available in every browser/environment, so check support first.
+      isSupported()
+        .then(supported => {
+          if (supported) {
+            window.gimtubAnalytics = getAnalytics(app);
+            console.info('Gimtub Firebase Analytics connected.');
+          } else {
+            console.info('Firebase Analytics is not supported in this browser.');
+          }
+        })
+        .catch(error => console.warn('Firebase Analytics could not start:', error));
+
+      window.dispatchEvent(new CustomEvent('gimtub:firebase-ready', {
+        detail: { ready: true, app }
+      }));
+      console.info('Gimtub Firebase app initialized.');
+    } catch (error) {
+      console.error('Firebase initialization failed:', error);
+      window.dispatchEvent(new CustomEvent('gimtub:firebase-ready', {
+        detail: { ready: false, error: error.message }
+      }));
+    }
   </script>
 
   <!-- Floating Telegram Customer Support Button -->
