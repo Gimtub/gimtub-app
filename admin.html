@@ -791,7 +791,7 @@
         const password = document.getElementById('pin-input').value;
         const errEl = document.getElementById('pin-error');
         try {
-          if (!window.gimtubAdminAuth?.ready) throw new Error('Firebase Authentication is not ready. Refresh and retry.');
+          if (!window.gimtubAdminAuth?.ready) throw new Error(window.gimtubAdminAuth?.error || 'Firebase Authentication is still loading. Refresh and retry.');
           await window.gimtubAdminAuth.signIn(email, password);
           errEl.classList.add('hidden');
           sessionStorage.setItem(ADMIN_CONFIG.keys.SESSION_LOCK, '1');
@@ -827,27 +827,62 @@
   </script>
   <!-- Firebase Firestore bridge: shared collections with the Gimtub user app -->
   <script type="module">
-    import { initializeApp, getApps, getApp } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
-    import { getFirestore, doc, collection, onSnapshot, runTransaction, getDoc } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
-    import { getAuth, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+    // Load Firebase modules dynamically so import/network errors are caught and shown in the UI.
+    window.gimtubAdminAuth = { ready: false, error: 'Loading Firebase Authentication…' };
+    window.gimtubAdminCloud = { ready: false, error: 'Loading Firebase Firestore…' };
 
     try {
+      const [appSdk, firestoreSdk, authSdk] = await Promise.all([
+        import('https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js'),
+        import('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js'),
+        import('https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js')
+      ]);
+
+      const { initializeApp, getApps, getApp } = appSdk;
+      const { getFirestore, doc, collection, onSnapshot, runTransaction, getDoc } = firestoreSdk;
+      const { getAuth, signInWithEmailAndPassword, signOut } = authSdk;
+
       const firebaseConfig = window.ADMIN_CONFIG && window.ADMIN_CONFIG.firebaseConfig;
       if (!firebaseConfig || !firebaseConfig.apiKey || !firebaseConfig.projectId) {
-        throw new Error('Firebase configuration is missing.');
+        throw new Error('Firebase configuration is missing. Check ADMIN_CONFIG.firebaseConfig.');
       }
+
       const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
       const db = getFirestore(app);
       const auth = getAuth(app);
-      window.gimtubAdminAuth = { ready: true, async signIn(email, password) { const cred = await signInWithEmailAndPassword(auth, email, password); const role = await getDoc(doc(db, 'admins', cred.user.uid)); if (!role.exists() || role.data().role !== 'admin' || role.data().active === false) { await signOut(auth); throw new Error('This Firebase account is not authorized as an admin.'); } return cred.user; }, signOut: () => signOut(auth) };
-      const userDocId = userId => String(userId || '').trim().toLowerCase();
+
+      window.gimtubAdminAuth = {
+        ready: true,
+        async signIn(email, password) {
+          const credential = await signInWithEmailAndPassword(auth, email, password);
+          try {
+            const adminDoc = await getDoc(doc(db, 'admins', credential.user.uid));
+            if (!adminDoc.exists() || adminDoc.data().role !== 'admin' || adminDoc.data().active !== true) {
+              await signOut(auth);
+              throw new Error('This account is not authorized. Check admins/{UID}: role="admin" and active=true.');
+            }
+          } catch (error) {
+            if (error && error.message && error.message.includes('not authorized')) throw error;
+            await signOut(auth).catch(() => {});
+            if (error?.code === 'permission-denied') {
+              throw new Error('Firestore denied access to admins/{UID}. Check the published Firestore Rules.');
+            }
+            throw error;
+          }
+          return credential.user;
+        },
+        signOut: () => signOut(auth)
+      };
+
+      // Firebase Auth UIDs are case-sensitive. Do not lowercase them when addressing users/{uid}.
+      const userDocId = userId => String(userId || '').trim();
       const roundMoney = value => Number((Number(value) || 0).toFixed(2));
 
       function updateUserTransaction(transactions, req, status, type) {
         const list = Array.isArray(transactions) ? transactions.map(t => ({ ...t })) : [];
         const index = list.findIndex(t =>
           (req.id && t.requestId === req.id) ||
-          (req.utr && typeof t.note === 'string' && t.note.includes(req.utr)
+          (req.utr && typeof t.note === 'string' && t.note.includes(req.utr))
         );
         if (index >= 0) list[index].status = status;
         else list.unshift({
@@ -888,7 +923,7 @@
             wallet.balance = roundMoney(wallet.balance + (Number(current.amount) || 0));
             const transactions = updateUserTransaction(accountData.transactions, { ...current, id: req.id }, 'approved', 'deposit');
             transaction.set(accountRef, {
-              userId: userDocId(req.userId),
+              authUid: userDocId(req.userId),
               fullName: accountData.fullName || req.userId,
               wallet, transactions, updatedAt: Date.now(),
             }, { merge: true });
@@ -906,7 +941,7 @@
             const accountSnap = await transaction.get(accountRef);
             const accountData = accountSnap.exists() ? accountSnap.data() : {};
             const transactions = updateUserTransaction(accountData.transactions, { ...current, id: req.id }, 'rejected', 'deposit');
-            transaction.set(accountRef, { userId: userDocId(req.userId), transactions, updatedAt: Date.now() }, { merge: true });
+            transaction.set(accountRef, { authUid: userDocId(req.userId), transactions, updatedAt: Date.now() }, { merge: true });
             transaction.update(requestRef, { status: 'rejected', reviewedAt: Date.now() });
           });
         },
@@ -929,17 +964,24 @@
               }
             }
             const transactions = updateUserTransaction(accountData.transactions, { ...current, id: req.id }, newStatus, 'withdraw');
-            transaction.set(accountRef, { userId: userDocId(req.userId), wallet, transactions, updatedAt: Date.now() }, { merge: true });
+            transaction.set(accountRef, { authUid: userDocId(req.userId), wallet, transactions, updatedAt: Date.now() }, { merge: true });
             transaction.update(requestRef, { status: newStatus, reviewedAt: Date.now() });
           });
         },
       };
       window.dispatchEvent(new CustomEvent('gimtub-admin-cloud-ready', { detail: { ready: true } }));
-      console.info('Gimtub Admin Firestore connection initialized.');
+      console.info('Gimtub Admin Firebase Authentication and Firestore initialized.');
     } catch (error) {
+      const detail = `${error?.code ? error.code + ': ' : ''}${error?.message || String(error)}`;
       console.error('Gimtub Admin Firebase initialization failed:', error);
-      window.gimtubAdminCloud = { ready: false, error: error.message };
-      window.dispatchEvent(new CustomEvent('gimtub-admin-cloud-ready', { detail: { ready: false, error: error.message } }));
+      window.gimtubAdminAuth = { ready: false, error: detail };
+      window.gimtubAdminCloud = { ready: false, error: detail };
+      const errorEl = document.getElementById('pin-error');
+      if (errorEl) {
+        errorEl.textContent = 'Firebase initialization failed: ' + detail;
+        errorEl.classList.remove('hidden');
+      }
+      window.dispatchEvent(new CustomEvent('gimtub-admin-cloud-ready', { detail: { ready: false, error: detail } }));
     }
   </script>
 
